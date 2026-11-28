@@ -54,7 +54,7 @@ pub fn AppsLauncherBody(
                 p.insert(app_id.clone());
             }
         });
-        leptos::task::spawn_local(async move {
+        leptos::task::spawn_local_scoped(async move {
             let result = if was_pinned {
                 unpin_app(app_id.clone()).await
             } else {
