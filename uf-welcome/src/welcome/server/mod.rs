@@ -14,7 +14,7 @@ pub use featured::{
     reorder_featured_apps, restore_featured, AppLinkDto, FeaturedAdminAppDto, FeaturedAdminDto,
     FeaturedChangeDto, ManageableAppDto, PublishFeaturedResult,
 };
-pub use pinned::{get_pinned_apps, pin_app, reorder_pinned_apps, unpin_app};
+pub use pinned::{get_pinned_apps, list_welcome_apps, pin_app, reorder_pinned_apps, unpin_app};
 #[cfg(feature = "ssr")]
 pub use pinned::{list_pinned, pin, reorder_pinned, unpin, PinnedError};
 pub use settings::{get_welcome_settings, set_start_here_hidden, WelcomeSettingsDto};
@@ -51,4 +51,34 @@ async fn require_owner_session(
     owner_session()
         .await?
         .ok_or_else(|| leptos::prelude::ServerFnError::new("sign in to change your Welcome page"))
+}
+
+/// Tower-session key test hosts set to make one Welcome card's load fail, so
+/// the suite can check that the other cards still render. Holds the card name
+/// (`"recent"`).
+#[cfg(feature = "e2e-seed")]
+pub const E2E_WELCOME_FAIL_SESSION_KEY: &str = "uf_e2e_welcome_fail";
+
+/// Fail when a test host asked `card`'s load to fail; a no-op without
+/// `e2e-seed`.
+#[cfg(feature = "ssr")]
+async fn e2e_fail_card(card: &str) -> Result<(), leptos::prelude::ServerFnError> {
+    #[cfg(feature = "e2e-seed")]
+    {
+        let failing = match leptos_axum::extract::<tower_sessions::Session>().await {
+            Ok(session) => session
+                .get::<String>(E2E_WELCOME_FAIL_SESSION_KEY)
+                .await
+                .ok()
+                .flatten(),
+            Err(_) => None,
+        };
+        if failing.as_deref() == Some(card) {
+            return Err(leptos::prelude::ServerFnError::new(format!(
+                "e2e: {card} set to fail"
+            )));
+        }
+    }
+    let _ = card;
+    Ok(())
 }

@@ -289,3 +289,27 @@ pub async fn reorder_pinned_apps(app_ids: Vec<String>) -> Result<(), ServerFnErr
         Err(ServerFnError::new("ssr only"))
     }
 }
+
+/// Every app registered on this host, by name, for the Pin an app dialog and
+/// for naming the app behind a Waiting on you row.
+///
+/// # Errors
+///
+/// Returns [`ServerFnError`] only on transport failure; the registry itself
+/// cannot fail.
+#[uf_product_macros::server]
+pub async fn list_welcome_apps() -> Result<Vec<AppLinkDto>, ServerFnError> {
+    #[cfg(feature = "ssr")]
+    {
+        let mut apps: Vec<AppLinkDto> = uf_product::AppRegistry::auto_discover()
+            .iter()
+            .map(super::featured::app_link_from_registration)
+            .collect();
+        apps.sort_by(|a, b| a.label.cmp(&b.label));
+        Ok(apps)
+    }
+    #[cfg(not(feature = "ssr"))]
+    {
+        Ok(Vec::new())
+    }
+}
