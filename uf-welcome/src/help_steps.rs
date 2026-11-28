@@ -9,7 +9,9 @@ use uf_help_macros::help_spotlight_step;
     feature_highlight = "welcome-featured",
     title = "Featured apps",
     spotlight = "welcome-featured-card",
-    position = "bottom",
+    // Cards can sit low on the page (Featured is last for returning members),
+    // so the step opens above them and stays on screen.
+    position = "top",
     order = 10
 )]
 #[component]
@@ -45,7 +47,9 @@ pub fn WelcomeFeaturedViewAllHelp() -> impl IntoView {
     feature_highlight = "welcome-recent",
     title = "Recent apps",
     spotlight = "welcome-recent-apps-card",
-    position = "bottom",
+    // Cards can sit low on the page (Featured is last for returning members),
+    // so the step opens above them and stays on screen.
+    position = "top",
     order = 30
 )]
 #[component]
@@ -63,7 +67,9 @@ pub fn WelcomeRecentHelp() -> impl IntoView {
     feature_highlight = "welcome-popular",
     title = "Popular apps",
     spotlight = "welcome-popular-apps-card",
-    position = "bottom",
+    // Cards can sit low on the page (Featured is last for returning members),
+    // so the step opens above them and stays on screen.
+    position = "top",
     order = 50
 )]
 #[component]
