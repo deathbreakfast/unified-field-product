@@ -214,9 +214,16 @@ fn PinnedTile(app: AppLinkDto, about: RwSignal<Option<AppLinkDto>>) -> impl Into
 #[component]
 fn AboutDialog(about: RwSignal<Option<AppLinkDto>>) -> impl IntoView {
     let open = RwSignal::new(false);
-    Effect::new(move |_| open.set(about.with(Option::is_some)));
+    // Each write is guarded: a signal set notifies even when the value is the
+    // same, so unguarded writes here would wake each other forever.
     Effect::new(move |_| {
-        if !open.get() {
+        let want = about.with(Option::is_some);
+        if open.get_untracked() != want {
+            open.set(want);
+        }
+    });
+    Effect::new(move |_| {
+        if !open.get() && about.with_untracked(Option::is_some) {
             about.set(None);
         }
     });
