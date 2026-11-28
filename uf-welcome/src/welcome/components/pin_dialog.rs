@@ -128,6 +128,8 @@ pub fn PinDialog() -> impl IntoView {
                                 }
                                 .into_any(),
                                 Load::Ready(_) => view! {
+                                    // TODO: use a ScrollArea height prop once Orbital has one; the
+                                    // pinned rev only takes `style`, so the mock's 320px cap is inline.
                                     <ScrollArea style="max-height: 320px;">
                                         <List>
                                             <For

@@ -5,7 +5,7 @@
 //! list back.
 
 use leptos::prelude::*;
-use uf_product::components::{AutoGrid, Body1, EmptyState};
+use uf_product::components::{AutoGrid, Body1};
 use uf_product::primitives::{
     Button, ButtonAppearance, ButtonSize, Dialog, DialogActions, DialogBody, DialogContent,
     DialogSurface, DialogTitle, Link, Menu, MenuItem, MenuTrigger, ToastIntent,
@@ -39,6 +39,7 @@ pub fn moved(ids: &[String], app_id: &str, delta: isize) -> Option<Vec<String>> 
 pub fn PinnedCard() -> impl IntoView {
     let data = WelcomeData::use_context();
     let about = RwSignal::new(None::<AppLinkDto>);
+    let about_open = RwSignal::new(false);
     let status = Memo::new(move |_| {
         data.pinned.data.with(|d| match d {
             Load::Loading => Status::Loading,
@@ -92,14 +93,14 @@ pub fn PinnedCard() -> impl IntoView {
                             key=|app| app.app_id.clone()
                             let:app
                         >
-                            <PinnedTile app=app about=about />
+                            <PinnedTile app=app about=about about_open=about_open />
                         </For>
                     </AutoGrid>
                 }
                 .into_any(),
             }}
         </WelcomeCard>
-        <AboutDialog about=about />
+        <AboutDialog about=about open=about_open />
     }
 }
 
@@ -156,7 +157,11 @@ fn unpin(data: WelcomeData, app_id: String, name: String) {
 }
 
 #[component]
-fn PinnedTile(app: AppLinkDto, about: RwSignal<Option<AppLinkDto>>) -> impl IntoView {
+fn PinnedTile(
+    app: AppLinkDto,
+    about: RwSignal<Option<AppLinkDto>>,
+    about_open: RwSignal<bool>,
+) -> impl IntoView {
     let data = WelcomeData::use_context();
     let id = StoredValue::new(app.app_id.clone());
     let name = StoredValue::new(app.label.clone());
@@ -176,7 +181,10 @@ fn PinnedTile(app: AppLinkDto, about: RwSignal<Option<AppLinkDto>>) -> impl Into
                 reorder(data, ids);
             }
         }
-        "about" => about.set(Some(stored.get_value())),
+        "about" => {
+            about.set(Some(stored.get_value()));
+            about_open.set(true);
+        }
         _ => {}
     };
     let label = format!("Actions for {}", app.label);
@@ -212,21 +220,8 @@ fn PinnedTile(app: AppLinkDto, about: RwSignal<Option<AppLinkDto>>) -> impl Into
 
 /// "About {app}": its description and a way in.
 #[component]
-fn AboutDialog(about: RwSignal<Option<AppLinkDto>>) -> impl IntoView {
-    let open = RwSignal::new(false);
-    // Each write is guarded: a signal set notifies even when the value is the
-    // same, so unguarded writes here would wake each other forever.
-    Effect::new(move |_| {
-        let want = about.with(Option::is_some);
-        if open.get_untracked() != want {
-            open.set(want);
-        }
-    });
-    Effect::new(move |_| {
-        if !open.get() && about.with_untracked(Option::is_some) {
-            about.set(None);
-        }
-    });
+fn AboutDialog(about: RwSignal<Option<AppLinkDto>>, open: RwSignal<bool>) -> impl IntoView {
+    // Closing leaves the last app in `about`; the next About replaces it.
     view! {
         <Dialog open=open>
             <DialogSurface attr:data-testid="welcome-about-dialog">
