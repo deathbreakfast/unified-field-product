@@ -6407,6 +6407,8 @@ dependencies = [
  "uf-help",
  "uf-help-macros",
  "uf-integrations",
+ "uf-notifications-api",
+ "uf-notifications-core",
  "uf-product",
  "uf-product-macros 0.1.0",
  "uf-quark",
