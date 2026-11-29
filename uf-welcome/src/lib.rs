@@ -1,9 +1,11 @@
 #![recursion_limit = "256"]
 //! Signed-in welcome landing page for Unified Field product hosts.
 //!
-//! Authenticated users land on `/welcome` and see featured apps plus recent and
-//! popular shortcuts from Spectra page views. Operators with
-//! `WelcomeAdmin` manage featured apps at `/welcome/admin`.
+//! Authenticated users land on `/welcome`. A first visit shows Start here,
+//! featured apps, pinned apps and popular apps; a returning visit leads with
+//! what's waiting on them, the last page they opened in each app and their
+//! pinned apps. Operators with `WelcomeAdmin` manage featured apps at
+//! `/welcome/admin`.
 //!
 //! Host session middleware and shell chrome live outside this crate. Page-view
 //! emission uses `uf_product::telemetry::PageViewTracker`.
@@ -11,8 +13,8 @@
 //! ## Features
 //!
 //! - **Welcome landing routes** — Nested `/welcome` and `/welcome/admin` pages with
-//!   usage cards backed by Spectra page views. Mount once in the host router and wire
-//!   [`uf_product::PageViewTracker`] so the recent and popular cards populate.
+//!   cards backed by page views, pins and notifications. Mount once in the host router and
+//!   wire [`uf_product::PageViewTracker`] so Pick up where you left off and Popular populate.
 //!   [Get started](#getting-started)
 //! - **Featured apps admin** — Valence-backed catalog for the Featured card. Operators
 //!   with `WelcomeAdmin` edit a draft at `/welcome/admin`, publish it with a confirm,
@@ -56,8 +58,8 @@
 //! }
 //! ```
 //!
-//! On success the host serves `/welcome` with featured, recent, and popular
-//! cards once page views flow into Spectra. Runnable reference:
+//! On success the host serves `/welcome`; Pick up where you left off and Popular
+//! fill in once page views are recorded. Runnable reference:
 //! `cargo check -p shell-chrome-host --features ssr`.
 //!
 //! ## Featured admin
@@ -139,6 +141,8 @@ pub use lazy_routes::{prefetch_family, WelcomeAdminPageRoute, WelcomePageRoute};
 pub use welcome::featured;
 #[cfg(feature = "ssr")]
 pub use welcome::server::E2E_WELCOME_ADMIN_SESSION_KEY;
+#[cfg(feature = "e2e-seed")]
+pub use welcome::server::E2E_WELCOME_FAIL_SESSION_KEY;
 pub use welcome::{WelcomeAdminPage, WelcomeLayout, WelcomePage};
 
 /// Force-link Help spotlight inventory from this crate.

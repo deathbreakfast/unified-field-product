@@ -141,6 +141,7 @@ pub async fn get_recent_pages() -> Result<Vec<RecentPageDto>, ServerFnError> {
     {
         use uf_product::telemetry::recent_pages::{list_recent_pages, RECENT_PAGES_LIMIT};
 
+        super::e2e_fail_card("recent").await?;
         let Some((valence, user)) = super::owner_session().await? else {
             return Ok(Vec::new());
         };

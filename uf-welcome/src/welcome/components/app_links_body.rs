@@ -1,99 +1,135 @@
-//! Shared list body for welcome app-link cards.
+//! Pieces every Welcome card shares: the square app icon, loading rows shaped
+//! like the card's own, and the per-card error with Try again.
 
 use leptos::prelude::*;
-use leptos::tachys::view::any_view::IntoAny;
-use leptos_router::components::A;
-use turf::inline_style_sheet_values;
-use uf_product::components::{Body1, Skeleton, SkeletonItem};
-use uf_product::primitives::{MessageBar, MessageBarIntent};
+use uf_product::components::{MessageBarActions, MessageBarBody, ToastOptions};
+use uf_product::primitives::{
+    Avatar, AvatarColor, AvatarConfig, AvatarShape, Button, ButtonAppearance, Flex, FlexAlign,
+    FlexGap, MessageBar, MessageBarIntent, Skeleton, SkeletonItem, ToastIntent, ToasterInjection,
+};
 
-use crate::welcome::server::AppLinkDto;
+/// Success or error toast, when the host mounted a toaster.
+pub fn toast(title: String, intent: ToastIntent) {
+    if let Some(toaster) = use_context::<ToasterInjection>() {
+        toaster.dispatch(ToastOptions::new(title).intent(intent.into()));
+    }
+}
 
-/// Loading skeleton for an app-link card body.
-#[component]
-pub fn AppLinksSkeleton() -> impl IntoView {
-    let (style_sheet, class_names) = inline_style_sheet_values! {
-        .SkeletonItem {
-            width: 100%;
-            height: 24px;
-            border-radius: 4px;
-        }
-
-        .SkeletonContainer {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-    };
-
+/// Square app icon: the app's initial on a colour picked from its id.
+pub fn app_avatar(app_id: &str, name: &str, size: u8) -> impl IntoView {
     view! {
-        <style>{style_sheet}</style>
-        <div class=class_names.skeleton_container>
-            <Skeleton><SkeletonItem class=class_names.skeleton_item /></Skeleton>
-            <Skeleton><SkeletonItem class=class_names.skeleton_item /></Skeleton>
+        <Avatar config=AvatarConfig {
+            name: Some(name.to_string()),
+            shape: AvatarShape::Square,
+            size: Some(size),
+            color: AvatarColor::Colorful,
+            id_for_color: Some(app_id.to_string()),
+            ..Default::default()
+        } />
+    }
+}
+
+/// Shape of the rows a card shows while it loads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RowShape {
+    /// Icon, title line and a caption line (Waiting on you, Pick up).
+    TwoLine,
+    /// Small icon and one line (Popular).
+    OneLine,
+    /// App tiles (Pinned, Featured).
+    Tile,
+}
+
+/// Placeholder rows sized like the card's real rows.
+#[component]
+pub fn CardSkeleton(
+    /// What the rows look like.
+    shape: RowShape,
+    /// `data-testid` of the wrapper.
+    test_id: &'static str,
+) -> impl IntoView {
+    let rows = match shape {
+        RowShape::Tile => 2,
+        RowShape::TwoLine | RowShape::OneLine => 3,
+    };
+    view! {
+        <div data-testid=test_id>
+            <Flex vertical=true gap=FlexGap::Medium full_width=true>
+                {(0..rows).map(|_| skeleton_row(shape)).collect_view()}
+            </Flex>
         </div>
     }
 }
 
-/// Render a resource of app links with empty / error handling.
-#[component]
-pub fn AppLinksBody(
-    /// Async resource yielding the link list.
-    links: Resource<Result<Vec<AppLinkDto>, ServerFnError>>,
-    /// Empty-state copy when the list is empty.
-    empty_message: &'static str,
-    /// Prefix for error message.
-    error_label: &'static str,
-) -> impl IntoView {
-    let (style_sheet, class_names) = inline_style_sheet_values! {
-        .AppLinkItem {
-            display: flex;
-            align-items: center;
-            gap: 8px;
+fn skeleton_row(shape: RowShape) -> AnyView {
+    match shape {
+        RowShape::OneLine => view! {
+            <Flex align=FlexAlign::Center gap=FlexGap::Medium full_width=true>
+                <Skeleton><SkeletonItem width="24px" height="24px" /></Skeleton>
+                <Skeleton><SkeletonItem width="40%" height="14px" /></Skeleton>
+            </Flex>
         }
-    };
+        .into_any(),
+        RowShape::TwoLine | RowShape::Tile => {
+            let icon = if shape == RowShape::Tile {
+                "40px"
+            } else {
+                "32px"
+            };
+            view! {
+                <Flex align=FlexAlign::Center gap=FlexGap::Medium full_width=true>
+                    <Skeleton><SkeletonItem width=icon height=icon /></Skeleton>
+                    <Flex vertical=true gap=FlexGap::Small full_width=true>
+                        <Skeleton><SkeletonItem width="50%" height="14px" /></Skeleton>
+                        <Skeleton><SkeletonItem width="70%" height="12px" /></Skeleton>
+                    </Flex>
+                </Flex>
+            }
+            .into_any()
+        }
+    }
+}
 
+/// The error sentence for a card that failed to load.
+fn error_text(what: &str, reassurance: &str) -> String {
+    if reassurance.is_empty() {
+        format!("Couldn't load {what}. This is a problem on our side.")
+    } else {
+        format!("Couldn't load {what}. {reassurance}this is a problem on our side.")
+    }
+}
+
+/// "Couldn't load {what}. This is a problem on our side." with Try again,
+/// shown in place of one card's body.
+#[component]
+pub fn CardError(
+    /// What failed, e.g. "your recent pages".
+    what: &'static str,
+    /// Optional sentence before "this is a problem on our side", e.g. "Your
+    /// list is still there; ".
+    #[prop(optional)]
+    reassurance: &'static str,
+    /// Refetch this card.
+    on_retry: Callback<()>,
+    /// `data-testid` of the wrapper.
+    test_id: &'static str,
+) -> impl IntoView {
     view! {
-        <style>{style_sheet}</style>
-        <Suspense fallback=move || view! { <AppLinksSkeleton /> }>
-            {move || match links.get() {
-                Some(Ok(apps)) => {
-                    if apps.is_empty() {
-                        view! {
-                            <div data-testid="app-links-empty">
-                                <Body1>{empty_message}</Body1>
-                            </div>
-                        }
-                        .into_any()
-                    } else {
-                        view! {
-                            <div data-testid="app-links-list">
-                                {apps
-                                    .into_iter()
-                                    .map(|app| {
-                                        let test_id = format!("app-link-{}", app.app_id);
-                                        view! {
-                                            <div class=class_names.app_link_item data-testid=test_id>
-                                                <A href=app.link.clone() attr:style="text-decoration: none; flex-grow: 1;">
-                                                    <Body1>{app.label}</Body1>
-                                                </A>
-                                            </div>
-                                        }
-                                    })
-                                    .collect_view()}
-                            </div>
-                        }
-                        .into_any()
-                    }
-                }
-                Some(Err(err)) => view! {
-                    <MessageBar intent=MessageBarIntent::Error>
-                        {format!("{error_label}: {err}")}
-                    </MessageBar>
-                }
-                .into_any(),
-                None => ().into_any(),
-            }}
-        </Suspense>
+        <div data-testid=test_id>
+            <MessageBar intent=MessageBarIntent::Error>
+                <MessageBarBody>
+                    {error_text(what, reassurance)}
+                </MessageBarBody>
+                <MessageBarActions>
+                    <Button
+                        appearance=ButtonAppearance::Secondary
+                        attr:data-testid="welcome-card-retry"
+                        on_click=Callback::new(move |_| on_retry.run(()))
+                    >
+                        "Try again"
+                    </Button>
+                </MessageBarActions>
+            </MessageBar>
+        </div>
     }
 }

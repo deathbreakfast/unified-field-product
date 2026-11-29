@@ -19,9 +19,9 @@ leptos_router = { workspace = true }
 leptos_axum = { workspace = true, optional = true }
 icondata = { workspace = true }
 icondata_core = { workspace = true }
-turf = { workspace = true }
 uf-product = { workspace = true, default-features = false }
 uf-integrations = { workspace = true, default-features = false }
+uf-apps = { workspace = true, default-features = false }
 uf-help = { workspace = true, default-features = false }
 uf-help-macros = { workspace = true }
 orbital-macros = { workspace = true }
@@ -33,7 +33,8 @@ inventory = { workspace = true, optional = true }
 valence = { workspace = true, optional = true }
 higgs = { workspace = true, optional = true }
 gauge = { workspace = true, optional = true, default-features = false }
-chrono = { workspace = true, optional = true }
+# Greeting time of day on the client (wasmbind), and server timestamps.
+chrono = { workspace = true }
 uuid = { workspace = true, optional = true }
 anyhow = { workspace = true, optional = true }
 async-trait = { workspace = true, optional = true }
@@ -41,6 +42,8 @@ quark = { workspace = true, optional = true }
 spectra = { workspace = true, optional = true }
 tower-sessions = { workspace = true, optional = true }
 lepton-identity = { workspace = true, optional = true }
+# Start here's "Send the link again" (request_email_verification).
+lepton-auth = { workspace = true, default-features = false, optional = true }
 uf-notifications-api = { workspace = true, default-features = false }
 
 [build-dependencies]
@@ -53,7 +56,15 @@ default = ["lazy-routes"]
 lazy-routes = []
 db-sqlite = ["valence/sqlite"]
 db-mem = ["valence/mem"]
-hydrate = ["leptos/hydrate", "uf-integrations/hydrate", "uf-product/hydrate", "uf-help/hydrate"]
+hydrate = [
+    "leptos/hydrate",
+    "uf-integrations/hydrate",
+    "uf-product/hydrate",
+    "uf-help/hydrate",
+    "uf-apps/hydrate",
+    "dep:lepton-auth",
+    "lepton-auth/hydrate",
+]
 # Host wired Gauge PermissionBackend; enables WelcomeAdmin Valence gate (raw walks).
 # Opt-in separately from `ssr` so e2e / teaching hosts can use the session harness.
 admin-permissions = ["dep:gauge", "gauge/ssr"]
@@ -67,12 +78,14 @@ ssr = [
     "uf-product/ssr",
     "uf-integrations/ssr",
     "uf-help/ssr",
+    "uf-apps/ssr",
+    "dep:lepton-auth",
+    "lepton-auth/ssr",
     "dep:inventory",
     "dep:valence",
     "db-mem",
     "dep:higgs",
     "higgs/ssr",
-    "dep:chrono",
     "dep:uuid",
     "dep:anyhow",
     "dep:async-trait",

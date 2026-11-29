@@ -77,7 +77,7 @@ test.describe("help-spotlight", () => {
   });
 
   test("help-spotlight-replay-does-not-affect-other-route", async ({ page }) => {
-    await seedAuth(page, "authenticated_verified", { help_tour: true });
+    await seedAuth(page, "authenticated_verified", { help_tour: true, featured: ["apps"] });
     await page.goto("/welcome", { waitUntil: "domcontentloaded" });
     await waitForHydrated(page);
     await expect(page.getByTestId("help-step-welcome-featured")).toBeVisible({ timeout: 60_000 });
@@ -191,7 +191,7 @@ test.describe("help-spotlight", () => {
 
   test("help-spotlight-welcome-anchored-featured", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
-    await seedAuth(page, "authenticated_verified", { help_tour: true });
+    await seedAuth(page, "authenticated_verified", { help_tour: true, featured: ["apps"] });
     await page.goto("/welcome", { waitUntil: "domcontentloaded" });
     await waitForHydrated(page);
     await expect(page.getByTestId("help-step-welcome-featured")).toBeVisible({ timeout: 60_000 });
@@ -210,7 +210,7 @@ test.describe("help-tour-finish", () => {
     page.on("console", (m) => {
       if (m.type() === "error") consoleErrors.push(m.text());
     });
-    await seedAuth(page, "authenticated_verified", { help_tour: true });
+    await seedAuth(page, "authenticated_verified", { help_tour: true, featured: ["apps"] });
     await page.goto("/welcome", { waitUntil: "domcontentloaded" });
     await waitForHydrated(page);
     await expect(page.getByTestId("help-step-welcome-featured")).toBeVisible({ timeout: 60_000 });
