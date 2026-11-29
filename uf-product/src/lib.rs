@@ -508,6 +508,7 @@ pub mod access;
 pub mod adaptive_sheet;
 pub mod app_bar_menu_extras;
 pub mod app_bar_utilities;
+pub mod apps_launcher_open;
 pub mod auth_dialog;
 pub mod components;
 pub mod detail_extensions;
@@ -550,6 +551,9 @@ pub use app_bar_menu_extras::{
 };
 pub use app_bar_utilities::{
     collect_app_bar_utilities, register_app_bar_utility, AppBarUtilityContribution,
+};
+pub use apps_launcher_open::{
+    provide_apps_launcher_open, use_apps_launcher_open, AppsLauncherOpen,
 };
 pub use auth_dialog::{
     provide_auth_dialog_controller, use_auth_dialog_controller, AuthDialogController,

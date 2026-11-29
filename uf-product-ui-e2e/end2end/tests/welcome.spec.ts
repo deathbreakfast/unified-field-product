@@ -43,6 +43,17 @@ function expectIncreasing(values: number[]) {
 }
 
 test.describe("welcome", () => {
+  test("welcome-all-apps-opens-shell-launcher-happy", async ({ page }) => {
+    await seedAuth(page, "authenticated_verified", {
+      usage_viewer: "e2e-welcome-all-apps",
+      featured: ["apps"],
+    });
+    await openWelcome(page);
+    await page.getByTestId("welcome-all-apps").click();
+    await expect(page.getByTestId("apps-launcher-dialog")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("apps-launcher-dialog")).toHaveCount(1);
+  });
+
   test("welcome-first-visit-start-here-featured-happy", async ({ page }) => {
     await seedAuth(page, "authenticated_verified", {
       usage_viewer: "e2e-welcome-first-visit",

@@ -6406,7 +6406,6 @@ dependencies = [
  "serde_json",
  "tokio",
  "tower-sessions",
- "uf-apps",
  "uf-help",
  "uf-help-macros",
  "uf-integrations",

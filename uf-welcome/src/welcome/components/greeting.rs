@@ -111,7 +111,7 @@ pub fn Greeting(
                         appearance=ButtonAppearance::Secondary
                         icon=icondata::AiAppstoreOutlined
                         attr:data-testid="welcome-all-apps"
-                        on_click=Callback::new(move |_| data.launcher_open.set(true))
+                        on_click=Callback::new(move |_| data.open_launcher.run(()))
                     >
                         "All apps"
                     </Button>

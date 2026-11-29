@@ -10,7 +10,6 @@
 //! flip signals; nothing they do refetches another card.
 
 use leptos::prelude::*;
-use uf_apps::AppsLauncher;
 use uf_integrations::WorkspaceSearchDialog;
 use uf_product::components::{ContentContainer, Grid, GridConfig, GridItem};
 use uf_product::primitives::{use_breakpoint_down, Breakpoint, Flex, FlexGap};
@@ -82,7 +81,6 @@ pub fn WelcomePage() -> impl IntoView {
             <PinDialog />
             <KeepsDialog />
             <WorkspaceSearchDialog open=data.search_open />
-            <AppsLauncher open=data.launcher_open />
         </ContentContainer>
     }
 }

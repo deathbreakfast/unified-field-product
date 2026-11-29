@@ -137,12 +137,22 @@ pub struct WelcomeData {
     pub site: RwSignal<String>,
     /// Workspace search dialog.
     pub search_open: RwSignal<bool>,
-    /// Apps launcher.
-    pub launcher_open: RwSignal<bool>,
+    /// Opens the shell's Apps launcher (`/apps` when the host provides none).
+    pub open_launcher: Callback<()>,
     /// Pin apps to Welcome dialog.
     pub pin_open: RwSignal<bool>,
     /// What Welcome keeps dialog.
     pub keeps_open: RwSignal<bool>,
+}
+
+/// Open the launcher the shell mounts, or go to `/apps` without one.
+fn open_launcher_callback() -> Callback<()> {
+    let shared = uf_product::use_apps_launcher_open();
+    let navigate = leptos_router::hooks::use_navigate();
+    Callback::new(move |()| match shared {
+        Some(open) => open.0.set(true),
+        None => navigate("/apps", Default::default()),
+    })
 }
 
 impl WelcomeData {
@@ -166,7 +176,7 @@ impl WelcomeData {
             can_manage: CardData::new(can_manage_welcome_featured),
             site,
             search_open: RwSignal::new(false),
-            launcher_open: RwSignal::new(false),
+            open_launcher: open_launcher_callback(),
             pin_open: RwSignal::new(false),
             keeps_open: RwSignal::new(false),
         };

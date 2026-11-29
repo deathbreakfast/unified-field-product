@@ -21,7 +21,6 @@ icondata = { workspace = true }
 icondata_core = { workspace = true }
 uf-product = { workspace = true, default-features = false }
 uf-integrations = { workspace = true, default-features = false }
-uf-apps = { workspace = true, default-features = false }
 uf-help = { workspace = true, default-features = false }
 uf-help-macros = { workspace = true }
 orbital-macros = { workspace = true }
@@ -61,7 +60,6 @@ hydrate = [
     "uf-integrations/hydrate",
     "uf-product/hydrate",
     "uf-help/hydrate",
-    "uf-apps/hydrate",
     "dep:lepton-auth",
     "lepton-auth/hydrate",
 ]
@@ -78,7 +76,6 @@ ssr = [
     "uf-product/ssr",
     "uf-integrations/ssr",
     "uf-help/ssr",
-    "uf-apps/ssr",
     "dep:lepton-auth",
     "lepton-auth/ssr",
     "dep:inventory",

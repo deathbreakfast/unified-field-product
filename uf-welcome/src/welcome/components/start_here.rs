@@ -116,7 +116,7 @@ pub fn StartHereCard() -> impl IntoView {
                     detail=Signal::derive(|| "Start with one of the featured apps below, or pin the ones you'll use.".to_string())
                     done=opened_app
                     action_label="Browse all apps"
-                    on_action=Callback::new(move |_| data.launcher_open.set(true))
+                    on_action=data.open_launcher
                 />
             </List>
         </WelcomeCard>
