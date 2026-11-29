@@ -107,7 +107,7 @@ mod access_card;
 mod access_denied;
 mod add_access_dialog;
 mod backend;
-mod parts;
+pub(crate) mod parts;
 mod principal_picker;
 mod remove_access_dialog;
 mod request_access_dialog;
