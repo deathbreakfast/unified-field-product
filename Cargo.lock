@@ -5842,6 +5842,7 @@ dependencies = [
  "leptos_axum",
  "leptos_meta",
  "leptos_router",
+ "orbital-core-components",
  "orbital-macros",
  "orbital-paging",
  "serde",
@@ -5852,6 +5853,7 @@ dependencies = [
  "uf-integrations",
  "uf-product",
  "uf-product-macros 0.1.0",
+ "uf-welcome",
 ]
 
 [[package]]
