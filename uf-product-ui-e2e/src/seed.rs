@@ -97,6 +97,26 @@ uf_notifications_core::inventory::submit! {
     }
 }
 
+/// Second Welcome kind, on by email by default, so the preferences page has an
+/// app with more than one kind.
+pub const E2E_KIND_MENTIONED: &str = "welcome.e2e_mentioned";
+
+uf_notifications_core::inventory::submit! {
+    NotificationKind {
+        id: E2E_KIND_MENTIONED,
+        app: "welcome",
+        label: "Mentioned",
+        description: "Someone mentions you in a comment (e2e fixture).",
+        defaults: Channels {
+            in_app: true,
+            email: true,
+            text: false,
+        },
+        asks_action: true,
+        urgent: false,
+    }
+}
+
 /// Display name the featured admin page shows for the verified e2e user.
 const E2E_WELCOME_ADMIN_NAME: &str = "Ines Okoro";
 
@@ -186,6 +206,9 @@ async fn mint_notification(
         created_at,
         sender,
         None,
+        None,
+        None,
+        None,
     )
     .map_err(|err| {
         log::error!("e2e seed: build sent notification failed: {err}");
@@ -247,6 +270,10 @@ pub struct SeedRequest {
     /// Welcome card whose load fails for this session (`"recent"`).
     #[serde(default)]
     pub welcome_fail: Option<String>,
+    /// When true, delete both e2e users' notification switches, settings and
+    /// phone so the preferences page starts from the defaults.
+    #[serde(default)]
+    pub reset_notification_prefs: bool,
 }
 
 fn default_auth() -> String {
@@ -564,6 +591,10 @@ pub async fn seed_data(
                 log::error!("e2e seed: remove permission_allow failed: {err}");
                 StatusCode::INTERNAL_SERVER_ERROR
             })?;
+    }
+
+    if body.reset_notification_prefs {
+        crate::reset_notification_prefs(&e2e_system_valence()).await;
     }
 
     // Process-global Valence: clear featured catalog so scenarios do not leak rows.
