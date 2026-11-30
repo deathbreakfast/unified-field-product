@@ -149,9 +149,9 @@ fn AppBarBreadcrumbs(
             return back_target(&breadcrumbs)
                 .map(|back| {
                     view! {
-                        <div data-testid="app-bar-back-link">
-                            <Link href=back.url>{format!("Back to {}", back.title)}</Link>
-                        </div>
+                        <Link href=back.url attr:data-testid="app-bar-back-link">
+                            {format!("Back to {}", back.title)}
+                        </Link>
                     }
                 })
                 .into_any();
