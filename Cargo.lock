@@ -5979,6 +5979,7 @@ dependencies = [
  "icondata",
  "icondata_core",
  "inventory",
+ "lepton-auth",
  "lepton-identity",
  "leptos",
  "leptos_axum",
@@ -6004,7 +6005,7 @@ dependencies = [
 [[package]]
 name = "uf-notifications-api"
 version = "0.3.0"
-source = "git+https://github.com/unified-field-dev/uf-notifications?branch=main#dd70cd62dca450e8d2f363df2d2a7aca818b459b"
+source = "git+https://github.com/deathbreakfast/uf-notifications?branch=main#c24cb1211409a218855c94a2a3d5df6d91e99bbe"
 dependencies = [
  "axum",
  "chrono",
@@ -6027,17 +6028,33 @@ dependencies = [
 [[package]]
 name = "uf-notifications-core"
 version = "0.3.0"
-source = "git+https://github.com/unified-field-dev/uf-notifications?branch=main#dd70cd62dca450e8d2f363df2d2a7aca818b459b"
+source = "git+https://github.com/deathbreakfast/uf-notifications?branch=main#c24cb1211409a218855c94a2a3d5df6d91e99bbe"
 dependencies = [
+ "anyhow",
  "async-trait",
+ "boson-core",
+ "boson-macros",
+ "boson-runtime",
+ "boson-valence-identity",
  "chrono",
+ "chrono-tz",
+ "chronon-coordinator",
+ "chronon-coordinator-macros",
+ "chronon-core",
+ "chronon-executor",
+ "chronon-valence-identity",
  "futures",
+ "hex",
  "inventory",
  "lepton-identity",
+ "log",
+ "rand 0.8.8",
  "serde",
  "serde_json",
+ "sha2",
  "tracing",
  "uf-photon",
+ "uf-quark",
  "uf-valence",
  "uf-valence-codegen",
  "uuid",
