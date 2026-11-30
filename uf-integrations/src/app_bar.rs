@@ -13,7 +13,7 @@
 //! | Concern | API |
 //! |---------|-----|
 //! | Top app bar for a product shell | [`UnifiedFieldAppBar`] |
-//! | Breadcrumb trail | [`BreadcrumbLink`] |
+//! | Breadcrumb trail (reactive; phone shows a back link) | [`BreadcrumbLink`] |
 //! | Host-provided auth menu region | [`ShellAuthMenu`] |
 //! | Host-controlled trailing utilities | [`AppBarUtilities`] slot (omit for [`DefaultAppBarUtilities`]) |
 //! | Optional search region | [`AppBarSearchSlot`] |
@@ -104,62 +104,89 @@ fn AppBarBranding(
     }
 }
 
+/// Where the phone back link goes: the parent crumb, Home for a one-crumb
+/// trail, or nowhere when there is no trail.
+fn back_target(trail: &[BreadcrumbLink]) -> Option<BreadcrumbLink> {
+    match trail {
+        [] => None,
+        [_] => Some(BreadcrumbLink::new("Home", "/")),
+        [.., parent, _] => Some(parent.clone()),
+    }
+}
+
 /// Hand the last breadcrumb to the page-view tracker as this page's title.
 #[cfg(any(feature = "ssr", feature = "hydrate"))]
-fn publish_page_title(breadcrumbs: &[BreadcrumbLink]) {
+fn publish_page_title(breadcrumbs: Signal<Vec<BreadcrumbLink>>) {
     use uf_product::telemetry::CurrentPageTitle;
 
-    let (Some(current), Some(last)) = (use_context::<CurrentPageTitle>(), breadcrumbs.last())
-    else {
+    let Some(current) = use_context::<CurrentPageTitle>() else {
         return;
     };
-    let title = last.title.clone();
     Effect::new(move |_| {
+        let Some(last) = breadcrumbs.with(|b| b.last().cloned()) else {
+            return;
+        };
         if let Ok(path) = window().location().pathname() {
-            current.set(path, title.clone());
+            current.set(path, last.title);
         }
     });
 }
 
 #[component]
 fn AppBarBreadcrumbs(
-    /// List of breadcrumbs.
-    breadcrumbs: Vec<BreadcrumbLink>,
+    /// Breadcrumb trail; the last crumb is the current page.
+    breadcrumbs: Signal<Vec<BreadcrumbLink>>,
+    /// Below `Md`, render a back link to the parent instead of the trail.
+    compact: ReadSignal<bool>,
 ) -> impl IntoView {
-    if breadcrumbs.is_empty() {
-        let _: () = view! { <></> };
-        return ().into_any();
-    }
+    move || {
+        let breadcrumbs = breadcrumbs.get();
+        if breadcrumbs.is_empty() {
+            return ().into_any();
+        }
 
-    // Parents are BreadcrumbButton links and the last crumb is the current
-    // page, with a divider between each.
-    let last = breadcrumbs.len() - 1;
-    view! {
-        <Breadcrumb>
-            {breadcrumbs.into_iter().enumerate().map(|(i, breadcrumb)| {
-                let item = if i == last {
+        if compact.get() {
+            return back_target(&breadcrumbs)
+                .map(|back| {
                     view! {
-                        <BreadcrumbItem>
-                            <BreadcrumbButton current=true>{breadcrumb.title}</BreadcrumbButton>
-                        </BreadcrumbItem>
+                        <Link href=back.url attr:data-testid="app-bar-back-link">
+                            {format!("Back to {}", back.title)}
+                        </Link>
                     }
-                    .into_any()
-                } else {
+                })
+                .into_any();
+        }
+
+        // Parents are BreadcrumbButton links and the last crumb is the current
+        // page, with a divider between each.
+        let last = breadcrumbs.len() - 1;
+        view! {
+            <Breadcrumb>
+                {breadcrumbs.into_iter().enumerate().map(|(i, breadcrumb)| {
+                    let item = if i == last {
+                        view! {
+                            <BreadcrumbItem>
+                                <BreadcrumbButton current=true>{breadcrumb.title}</BreadcrumbButton>
+                            </BreadcrumbItem>
+                        }
+                        .into_any()
+                    } else {
+                        view! {
+                            <BreadcrumbItem>
+                                <BreadcrumbButton href=breadcrumb.url>{breadcrumb.title}</BreadcrumbButton>
+                            </BreadcrumbItem>
+                        }
+                        .into_any()
+                    };
                     view! {
-                        <BreadcrumbItem>
-                            <BreadcrumbButton href=breadcrumb.url>{breadcrumb.title}</BreadcrumbButton>
-                        </BreadcrumbItem>
+                        {(i > 0).then(|| view! { <BreadcrumbDivider /> })}
+                        {item}
                     }
-                    .into_any()
-                };
-                view! {
-                    {(i > 0).then(|| view! { <BreadcrumbDivider /> })}
-                    {item}
-                }
-            }).collect::<Vec<_>>()}
-        </Breadcrumb>
+                }).collect::<Vec<_>>()}
+            </Breadcrumb>
+        }
+        .into_any()
     }
-    .into_any()
 }
 
 /// Default workspace content-index search for product shells.
@@ -222,9 +249,10 @@ pub fn UnifiedFieldAppBar(
     /// Optional homepage URL.
     #[prop(optional)]
     homepage_url: Option<String>,
-    /// Optional breadcrumbs.
-    #[prop(optional)]
-    breadcrumbs: Option<Vec<BreadcrumbLink>>,
+    /// Optional breadcrumbs. Pass a signal to change the trail without remounting
+    /// the bar; below `Md` the bar shows "Back to <parent>" instead of the trail.
+    #[prop(optional, into)]
+    breadcrumbs: Option<Signal<Vec<BreadcrumbLink>>>,
     /// Whether interactive is enabled.
     #[prop(default = true)]
     interactive: bool,
@@ -251,9 +279,9 @@ pub fn UnifiedFieldAppBar(
             })
     });
     let homepage_url = homepage_url.unwrap_or_else(|| "/".to_string());
-    let breadcrumbs = breadcrumbs.unwrap_or_default();
+    let breadcrumbs = breadcrumbs.unwrap_or_else(|| Signal::stored(Vec::new()));
     #[cfg(any(feature = "ssr", feature = "hydrate"))]
-    publish_page_title(&breadcrumbs);
+    publish_page_title(breadcrumbs);
     let show_sidebar_toggle = show_sidebar_toggle
         .or_else(|| use_context::<ShellSidebarToggle>().map(|ctx| ctx.0))
         .unwrap_or(false);
@@ -293,7 +321,7 @@ pub fn UnifiedFieldAppBar(
                             avatar_letter=avatar_letter
                             homepage_url=homepage_url
                         />
-                        <AppBarBreadcrumbs breadcrumbs=breadcrumbs />
+                        <AppBarBreadcrumbs breadcrumbs=breadcrumbs compact=compact />
                     </Flex>
                 </AppBarLeading>
                 <AppBarTrailing slot>
@@ -386,5 +414,32 @@ pub fn RoutedAppBar(
                 <crate::HostAuthMenu />
             </ShellAuthMenu>
         </UnifiedFieldAppBar>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn back_target_empty_trail_is_none_sad() {
+        assert!(back_target(&[]).is_none());
+    }
+
+    #[test]
+    fn back_target_one_crumb_is_home_happy() {
+        let back = back_target(&[BreadcrumbLink::new("Projects", "/projects")]).expect("home");
+        assert_eq!((back.title.as_str(), back.url.as_str()), ("Home", "/"));
+    }
+
+    #[test]
+    fn back_target_deep_trail_is_parent_happy() {
+        let trail = [
+            BreadcrumbLink::new("A", "/a"),
+            BreadcrumbLink::new("B", "/a/b"),
+            BreadcrumbLink::new("C", "/a/b/c"),
+        ];
+        let back = back_target(&trail).expect("parent");
+        assert_eq!((back.title.as_str(), back.url.as_str()), ("B", "/a/b"));
     }
 }
