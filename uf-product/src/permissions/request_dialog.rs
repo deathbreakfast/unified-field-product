@@ -105,6 +105,7 @@ pub type PortFuture<T> = Pin<Box<dyn Future<Output = Result<T, String>>>>;
 /// service users. Implement it by calling the host's own server functions.
 pub trait PermissionRequestPort: Send + Sync + 'static {
     /// The reader's active service users. The default lists none, so "Request for" is hidden.
+    /// An error also hides it, and the dialog warns that the request is for the reader.
     fn service_users(&self) -> PortFuture<Vec<ServiceUserChoice>> {
         Box::pin(async { Ok(Vec::new()) })
     }
@@ -164,6 +165,17 @@ fn send_error_text(err: &str) -> String {
         "The request wasn't sent. Try again.".to_string()
     } else {
         err.to_string()
+    }
+}
+
+/// The warning when the service-user list fails: the request can still go out for the reader.
+fn service_users_error_text(err: &str) -> String {
+    let err = err.trim();
+    let base = "Couldn't load your service users, so this request is for you.";
+    if err.is_empty() {
+        base.to_string()
+    } else {
+        format!("{base} {err}")
     }
 }
 
@@ -315,6 +327,14 @@ pub fn PermissionRequestDialog(
             }
             .into_any()
         }
+        Some(Err(err)) => view! {
+            <span data-testid="permission-request-for-error">
+                <MessageBar intent=MessageBarIntent::Warning>
+                    {service_users_error_text(&err)}
+                </MessageBar>
+            </span>
+        }
+        .into_any(),
         _ => ().into_any(),
     };
 
@@ -483,6 +503,18 @@ mod tests {
         assert_eq!(
             request_goes_to_caption("Metrics readers", &[]),
             "Goes to the owners of Metrics readers. You'll get a notification when they decide."
+        );
+    }
+
+    #[test]
+    fn service_users_error_says_request_is_for_you() {
+        assert_eq!(
+            service_users_error_text(""),
+            "Couldn't load your service users, so this request is for you."
+        );
+        assert_eq!(
+            service_users_error_text("Timed out."),
+            "Couldn't load your service users, so this request is for you. Timed out."
         );
     }
 
