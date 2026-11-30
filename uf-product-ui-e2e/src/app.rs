@@ -61,6 +61,7 @@ pub fn App() -> impl IntoView {
         crate::wire_e2e_permissions();
         provide_context(crate::e2e_higgs_config());
     }
+    uf_product::provide_apps_launcher_open();
     provide_shell_auth_menu(|| view! { <HarnessAuthMenu /> });
     uf_help::ensure_linked();
     uf_appearance::ensure_linked();

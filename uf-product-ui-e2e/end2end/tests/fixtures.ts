@@ -18,6 +18,15 @@ export type SeedNotification = {
   url?: string;
   /** Mint with a `sender` whose profile display name is set to this value. */
   sender_name?: string;
+  /** Seconds before now for the row's `created_at`. */
+  age_secs?: number;
+};
+
+export type SeedRecentPage = {
+  app_id: string;
+  title: string;
+  route: string;
+  age_secs?: number;
 };
 
 export async function seedAuth(
@@ -41,6 +50,14 @@ export async function seedAuth(
      * product UI tests are not blocked by the tour overlay.
      */
     help_tour?: boolean;
+    /** App ids to feature on Welcome, in order. */
+    featured?: string[];
+    /** Recent pages for the verified user (Welcome data is reset on every verified seed). */
+    recent_pages?: SeedRecentPage[];
+    /** App ids the verified user has pinned, in order. */
+    pinned?: string[];
+    /** Welcome card whose load fails this session ("recent"). */
+    welcome_fail?: string;
   },
 ) {
   const helpTour = opts?.help_tour ?? false;
@@ -109,12 +126,6 @@ export async function seedAuth(
             route: "/welcome",
             feature_highlight: "welcome-recent",
             spotlight: "welcome-recent-apps-card",
-            replay: false,
-          },
-          {
-            route: "/welcome",
-            feature_highlight: "welcome-most-used",
-            spotlight: "welcome-most-used-card",
             replay: false,
           },
           {
@@ -188,6 +199,10 @@ export async function seedAuth(
       page_views: opts?.page_views ?? [],
       notifications: opts?.notifications ?? [],
       append: opts?.append ?? false,
+      featured: opts?.featured ?? [],
+      recent_pages: opts?.recent_pages ?? [],
+      pinned: opts?.pinned ?? [],
+      welcome_fail: opts?.welcome_fail ?? null,
     },
   });
   if (!res.ok()) {

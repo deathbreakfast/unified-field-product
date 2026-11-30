@@ -33,6 +33,7 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
 #[component]
 pub fn App() -> impl IntoView {
     provide_meta_context();
+    uf_product::provide_apps_launcher_open();
     provide_shell_auth_menu(|| view! { <span data-testid="demo-auth-menu">"Demo user"</span> });
     // Link offering inventory (help/appearance via uf-integrations `full`; apps via this dep).
     // `offering-notifications` is also in `full`; depend on `uf-notifications` in hosts that

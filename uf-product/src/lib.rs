@@ -22,6 +22,9 @@
 //! - **Step-up gate** — Assert a recent TOTP sudo window (or fresh-mode no-op) from product
 //!   server functions via [`permissions::require_step_up`]. Prefer the
 //!   `#[uf_product_macros::server(..., step_up)]` expansion. [Get started](#require-step-up)
+//! - **Resource access** — Show and change who can act on one resource (a job, a topic, a
+//!   table) with a shared Access card, principal picker and denied state, behind a backend
+//!   the host wires at boot. [Get started](access)
 //! - **Workspace content index** — Upsert per-user search rows for AppBar content search
 //!   (separate from picker sources in `uf-search-core`). [Get started](#workspace-content-search)
 //! - **Appearance preferences** — Load and save light/dark mode and brand colors per user.
@@ -99,6 +102,11 @@
 //!
 //! After sign-in or sign-out, call [`AuthContext::trigger_refresh`] so
 //! [`init_auth_resource`] re-runs [`get_session`].
+//!
+//! When a server fn finds the session gone partway through, return
+//! [`unauthenticated_error`] from it and pass the error to [`SessionExpiry::report`]
+//! from [`use_session_expiry`]. The shell refreshes the session and
+//! [`routes::RequireAuthenticated`] reopens sign-in on the same path and query.
 //!
 //! ## Session context at boot
 //!
@@ -495,9 +503,12 @@ pub use orbital_zone_a::context;
 pub use orbital_zone_a::models;
 pub use orbital_zone_a::primitives;
 
+#[cfg(any(feature = "ssr", feature = "hydrate"))]
+pub mod access;
 pub mod adaptive_sheet;
 pub mod app_bar_menu_extras;
 pub mod app_bar_utilities;
+pub mod apps_launcher_open;
 pub mod auth_dialog;
 pub mod components;
 pub mod detail_extensions;
@@ -511,6 +522,7 @@ pub mod services;
 /// Host session → [`AuthSession`] bridge (`get_session` / `init_auth_resource`).
 #[cfg(any(feature = "hydrate", feature = "ssr"))]
 pub mod session;
+pub mod session_expiry;
 pub mod theme;
 #[cfg(any(feature = "ssr", feature = "hydrate"))]
 pub mod workspace_search;
@@ -540,6 +552,9 @@ pub use app_bar_menu_extras::{
 pub use app_bar_utilities::{
     collect_app_bar_utilities, register_app_bar_utility, AppBarUtilityContribution,
 };
+pub use apps_launcher_open::{
+    provide_apps_launcher_open, use_apps_launcher_open, AppsLauncherOpen,
+};
 pub use auth_dialog::{
     provide_auth_dialog_controller, use_auth_dialog_controller, AuthDialogController,
     AuthDialogIntent,
@@ -556,6 +571,10 @@ pub use detail_extensions::{
 pub use floating_actions::{
     collect_floating_actions, default_floating_actions_config, register_floating_action,
     FloatingActionContribution, RegisteredFloatingActions, DEFAULT_FLOATING_ACTIONS_LABEL,
+};
+pub use session_expiry::{
+    is_unauthenticated_error, provide_session_expiry, unauthenticated_error, use_session_expiry,
+    SessionExpiry, UNAUTHENTICATED_ERROR,
 };
 
 /// Insert [`AuthContext`] into Leptos context. Call once near the host `Router`.

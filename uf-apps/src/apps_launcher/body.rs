@@ -1,12 +1,15 @@
 //! Shared search field + results body for the apps launcher dialog.
 
+use std::collections::HashSet;
+
 use leptos::prelude::*;
 use turf::inline_style_sheet_values;
 use uf_product::components::EmptyState;
 use uf_product::primitives::{
-    Flex, FlexGap, FlexJustify, List, MessageBar, MessageBarIntent, SearchBox, SearchBoxAppearance,
-    SearchBoxBind, Spinner,
+    Flex, FlexGap, FlexJustify, Link, List, MessageBar, MessageBarIntent, SearchBox,
+    SearchBoxAppearance, SearchBoxBind, Spinner,
 };
+use uf_welcome::welcome::{get_pinned_apps, pin_app, unpin_app};
 
 use super::result_row::AppsLauncherResult;
 use crate::server::{filter_apps_by_query, get_apps, AppDirectoryItem};
@@ -33,6 +36,43 @@ pub fn AppsLauncherBody(
         },
     );
 
+    // The viewer's pinned apps. Kept apart from `apps_res` so toggling a pin never
+    // reloads the list.
+    let pinned = RwSignal::new(HashSet::<String>::new());
+    let pinned_res = Resource::new(|| (), |()| async { get_pinned_apps().await });
+    Effect::new(move |_| {
+        if let Some(Ok(links)) = pinned_res.get() {
+            pinned.set(links.into_iter().map(|l| l.app_id).collect());
+        }
+    });
+    let on_toggle_pin = Callback::new(move |app_id: String| {
+        let was_pinned = pinned.with_untracked(|p| p.contains(&app_id));
+        pinned.update(|p| {
+            if was_pinned {
+                p.remove(&app_id);
+            } else {
+                p.insert(app_id.clone());
+            }
+        });
+        leptos::task::spawn_local_scoped(async move {
+            let result = if was_pinned {
+                unpin_app(app_id.clone()).await
+            } else {
+                pin_app(app_id.clone()).await
+            };
+            if result.is_err() {
+                // Roll back to the state before the click.
+                pinned.update(|p| {
+                    if was_pinned {
+                        p.insert(app_id);
+                    } else {
+                        p.remove(&app_id);
+                    }
+                });
+            }
+        });
+    });
+
     // SearchBox is content-sized by default; stretch it to the dialog content column.
     let (style_sheet, class_names) = inline_style_sheet_values! {
         .SearchHost {
@@ -43,6 +83,20 @@ pub fn AppsLauncherBody(
         .SearchHost > * {
             width: 100%;
             box-sizing: border-box;
+        }
+
+        // Every state renders inside this box so the dialog never resizes.
+        .ResultsHost {
+            width: 100%;
+            box-sizing: border-box;
+            height: min(60vh, 480px);
+            overflow-y: auto;
+        }
+
+        @media (max-width: 600px) {
+            .ResultsHost {
+                height: calc(100dvh - 14rem);
+            }
         }
     };
 
@@ -56,6 +110,7 @@ pub fn AppsLauncherBody(
                 />
             </div>
 
+            <div data-testid="apps-launcher-results" class=class_names.results_host>
             {move || {
                 if !has_query.get() {
                     return view! {
@@ -118,7 +173,20 @@ pub fn AppsLauncherBody(
                                         key=|app| app.slug.clone()
                                         let:app
                                     >
-                                        <AppsLauncherResult app=app on_select=on_select />
+                                        {
+                                            let id = app.slug.clone();
+                                            let is_pinned = Signal::derive(move || {
+                                                pinned.with(|p| p.contains(&id))
+                                            });
+                                            view! {
+                                                <AppsLauncherResult
+                                                    app=app
+                                                    on_select=on_select
+                                                    pinned=is_pinned
+                                                    on_toggle_pin=on_toggle_pin
+                                                />
+                                            }
+                                        }
                                     </For>
                                 </List>
                             }
@@ -127,6 +195,18 @@ pub fn AppsLauncherBody(
                     }
                 }
             }}
+            </div>
+            <Link
+                inline=true
+                href="/apps"
+                attr:data-testid="apps-launcher-directory-link"
+                on:click=move |ev: leptos::ev::MouseEvent| {
+                    ev.prevent_default();
+                    on_select.run("/apps".to_string());
+                }
+            >
+                "Open the apps directory"
+            </Link>
         </Flex>
     }
 }

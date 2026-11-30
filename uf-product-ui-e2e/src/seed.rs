@@ -8,7 +8,9 @@ use serde::Deserialize;
 use serde_json::json;
 use spectra::try_log_event_at;
 use tower_sessions::Session;
-use uf_notifications_core::{send_notification, Notification, SendNotification};
+use uf_notifications_core::{
+    send_notification, Channels, Notification, NotificationKind, SendNotification,
+};
 use uf_product::generated::HelpTourStepVisit;
 use uf_product::telemetry::usage::{E2E_USAGE_VIEWER_SESSION_KEY, PAGE_VIEW_LOG_TABLE};
 use uf_product::workspace_search::{SearchDocumentDraft, SearchDocumentWriter};
@@ -21,7 +23,7 @@ use crate::e2e_valence::{
 };
 use crate::gate_demos::{write_e2e_auth_kind, E2eAuthKind, E2E_VERIFIED_SESSION_USER};
 use std::sync::atomic::Ordering;
-use uf_welcome::E2E_WELCOME_ADMIN_SESSION_KEY;
+use uf_welcome::{E2E_WELCOME_ADMIN_SESSION_KEY, E2E_WELCOME_FAIL_SESSION_KEY};
 
 #[derive(Debug, Deserialize)]
 pub struct SeedPageView {
@@ -30,6 +32,19 @@ pub struct SeedPageView {
     /// Spectra `viewer_key` (defaults to e2e usage viewer).
     #[serde(default)]
     pub viewer_key: Option<String>,
+    /// Seconds before now (for ordering).
+    #[serde(default)]
+    pub age_secs: i64,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct SeedRecentPage {
+    /// [`uf_product::AppRegistration::id`].
+    pub app_id: String,
+    /// Page title shown in Pick up where you left off.
+    pub title: String,
+    /// Pathname the row links to.
+    pub route: String,
     /// Seconds before now (for ordering).
     #[serde(default)]
     pub age_secs: i64,
@@ -48,20 +63,78 @@ pub struct SeedNotification {
     /// display name is (re)written to this value before the row is minted.
     #[serde(default)]
     pub sender_name: Option<String>,
+    /// Seconds before now for the row's `created_at` (day groups, time labels).
+    #[serde(default)]
+    pub age_secs: Option<i64>,
+}
+
+/// Fixture kind that asks the reader to act (Waiting on you), sent by Welcome.
+pub const E2E_KIND_ASSIGNED: &str = "welcome.e2e_assigned";
+/// Informational fixture kind, sent by Apps.
+pub const E2E_KIND_DIGEST: &str = "apps.e2e_digest";
+
+uf_notifications_core::inventory::submit! {
+    NotificationKind {
+        id: E2E_KIND_ASSIGNED,
+        app: "welcome",
+        label: "Assigned to you",
+        description: "Someone gives you something to do (e2e fixture).",
+        defaults: Channels::IN_APP_ONLY,
+        asks_action: true,
+        urgent: false,
+    }
+}
+
+uf_notifications_core::inventory::submit! {
+    NotificationKind {
+        id: E2E_KIND_DIGEST,
+        app: "apps",
+        label: "Weekly digest",
+        description: "A summary of what changed this week (e2e fixture).",
+        defaults: Channels::IN_APP_ONLY,
+        asks_action: false,
+        urgent: false,
+    }
+}
+
+/// Display name the featured admin page shows for the verified e2e user.
+const E2E_WELCOME_ADMIN_NAME: &str = "Ines Okoro";
+
+/// Write the verified e2e user's profile so featured history shows a real name.
+async fn seed_welcome_admin_profile() -> Result<(), StatusCode> {
+    let system = e2e_valence().with_actor(Actor::System {
+        operation: "e2e_seed_welcome_admin_profile".into(),
+    });
+    let (_, user_id) = E2E_VERIFIED_SESSION_USER
+        .split_once(':')
+        .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
+    let now = Utc::now();
+    let profile = UserProfile::new(
+        RecordId::new("user", user_id),
+        E2E_WELCOME_ADMIN_NAME.to_string(),
+        E2E_WELCOME_ADMIN_NAME.to_string(),
+        now,
+        now,
+        None,
+    )
+    .map_err(|err| {
+        log::error!("e2e seed: build welcome admin profile failed: {err}");
+        StatusCode::BAD_REQUEST
+    })?;
+    UserProfile::upsert(user_id, profile, &system, valence::use_!(r"**Test:** Fixture **User Profile** save for `seed` so the featured admin suite can show who published a change. CI and developers running the suite only."))
+        .await
+        .map_err(|err| {
+            log::error!("e2e seed: upsert welcome admin profile failed: {err}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+    Ok(())
 }
 
 /// Fixture user that sends notifications carrying a `sender`.
 const E2E_SENDER_USER_ID: &str = "e2e-sender";
 
-/// Mint a notification whose `sender` is the fixture sender user, after writing that
-/// user's profile display name. `send_notification` always records the acting actor as
-/// sender (none for System), so the row is built directly here.
-async fn mint_sent_notification(
-    system: &valence::Valence,
-    recipient: RecordId,
-    row: &SeedNotification,
-    sender_name: &str,
-) -> Result<String, StatusCode> {
+/// Write the fixture sender user's profile display name and return its record id.
+async fn seed_sender(system: &valence::Valence, sender_name: &str) -> Result<RecordId, StatusCode> {
     seed_user(E2E_SENDER_USER_ID, system).await;
     let sender = RecordId::new("user", E2E_SENDER_USER_ID);
     let now = Utc::now();
@@ -83,6 +156,23 @@ async fn mint_sent_notification(
             log::error!("e2e seed: upsert sender profile failed: {err}");
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
+    Ok(sender)
+}
+
+/// Mint a notification directly: with the fixture sender when `sender_name` is set
+/// (after writing that user's display name), and `age_secs` before now.
+/// `send_notification` always records the acting actor as sender (none for System)
+/// and stamps now, so these rows are built here.
+async fn mint_notification(
+    system: &valence::Valence,
+    recipient: RecordId,
+    row: &SeedNotification,
+) -> Result<String, StatusCode> {
+    let sender = match &row.sender_name {
+        Some(name) => Some(seed_sender(system, name).await?),
+        None => None,
+    };
+    let created_at = Utc::now() - chrono::Duration::seconds(row.age_secs.unwrap_or(0));
 
     let id = uuid::Uuid::new_v4().to_string();
     let notification = Notification::new(
@@ -93,8 +183,8 @@ async fn mint_sent_notification(
         row.url.clone(),
         None,
         None,
-        now,
-        Some(sender),
+        created_at,
+        sender,
         None,
     )
     .map_err(|err| {
@@ -144,6 +234,19 @@ pub struct SeedRequest {
     /// When true, keep previously minted rows and append new ones (Photon push probes).
     #[serde(default)]
     pub append: bool,
+    /// App ids to feature on Welcome, in order (after the featured list is cleared).
+    #[serde(default)]
+    pub featured: Vec<String>,
+    /// Recent pages for the verified e2e user. Welcome's own data for that user
+    /// (recent pages, pins, settings) is reset on every verified seed first.
+    #[serde(default)]
+    pub recent_pages: Vec<SeedRecentPage>,
+    /// App ids the verified e2e user has pinned, in order.
+    #[serde(default)]
+    pub pinned: Vec<String>,
+    /// Welcome card whose load fails for this session (`"recent"`).
+    #[serde(default)]
+    pub welcome_fail: Option<String>,
 }
 
 fn default_auth() -> String {
@@ -336,6 +439,62 @@ async fn wipe_help_tour_visits(system: &valence::Valence, recipient: RecordId) -
     deleted
 }
 
+fn welcome_seed_error(what: &str, err: &dyn std::fmt::Display) -> StatusCode {
+    log::error!("e2e seed: welcome {what} failed: {err}");
+    StatusCode::INTERNAL_SERVER_ERROR
+}
+
+/// Reset the verified e2e user's Welcome data (recent pages, pins, Start here),
+/// then write `recent_pages` and `pinned`. Runs as that user, never System:
+/// every one of these stores is owner-only.
+async fn seed_welcome_owner_data(
+    recent_pages: &[SeedRecentPage],
+    pinned: &[String],
+) -> Result<(), StatusCode> {
+    use uf_product::telemetry::recent_pages::{clear_recent_pages, record_recent_page};
+    use uf_welcome::welcome::server::{list_pinned, pin, save_start_here_hidden, unpin};
+
+    let owner = e2e_system_valence().with_actor(Actor::User {
+        user_id: recipient_user_id_str(),
+    });
+    let user = recipient_record_id();
+
+    clear_recent_pages(&owner, &user)
+        .await
+        .map_err(|e| welcome_seed_error("clear recent pages", &e))?;
+    for app_id in list_pinned(&owner, &user)
+        .await
+        .map_err(|e| welcome_seed_error("list pins", &e))?
+    {
+        unpin(&owner, &user, &app_id)
+            .await
+            .map_err(|e| welcome_seed_error("unpin", &e))?;
+    }
+    save_start_here_hidden(&owner, &user, false)
+        .await
+        .map_err(|e| welcome_seed_error("reset settings", &e))?;
+
+    let now = Utc::now();
+    for page in recent_pages {
+        record_recent_page(
+            &owner,
+            &user,
+            &page.app_id,
+            &page.title,
+            &page.route,
+            now - chrono::Duration::seconds(page.age_secs.max(0)),
+        )
+        .await
+        .map_err(|e| welcome_seed_error("record recent page", &e))?;
+    }
+    for app_id in pinned {
+        pin(&owner, &user, app_id)
+            .await
+            .map_err(|e| welcome_seed_error("pin", &e))?;
+    }
+    Ok(())
+}
+
 pub async fn seed_data(
     session: Session,
     Json(body): Json<SeedRequest>,
@@ -416,6 +575,45 @@ pub async fn seed_data(
         if let Err(err) = clear_all(&valence).await {
             log::warn!("e2e seed: clear_all featured failed: {err}");
         }
+        if let Err(err) = uf_welcome::featured::clear_history(&valence).await {
+            log::warn!("e2e seed: clear featured history failed: {err}");
+        }
+        for (ordinal, app_id) in (0_i64..).zip(&body.featured) {
+            uf_welcome::featured::add(&valence, app_id, ordinal)
+                .await
+                .map_err(|err| {
+                    log::error!("e2e seed: feature {app_id} failed: {err}");
+                    StatusCode::BAD_REQUEST
+                })?;
+        }
+    }
+
+    match &body.welcome_fail {
+        Some(card) => session
+            .insert(E2E_WELCOME_FAIL_SESSION_KEY, card.clone())
+            .await
+            .map_err(|err| {
+                log::error!("e2e seed: insert welcome_fail failed: {err}");
+                StatusCode::INTERNAL_SERVER_ERROR
+            })?,
+        None => {
+            session
+                .remove::<String>(E2E_WELCOME_FAIL_SESSION_KEY)
+                .await
+                .map_err(|err| {
+                    log::error!("e2e seed: remove welcome_fail failed: {err}");
+                    StatusCode::INTERNAL_SERVER_ERROR
+                })?;
+        }
+    }
+
+    if matches!(kind, E2eAuthKind::AuthenticatedVerified) {
+        seed_welcome_owner_data(&body.recent_pages, &body.pinned).await?;
+    }
+
+    // Featured history names who published; give the verified e2e user a profile name.
+    if body.welcome_admin && matches!(kind, E2eAuthKind::AuthenticatedVerified) {
+        seed_welcome_admin_profile().await?;
     }
 
     // Seed IndexedDemoItem under the verified e2e user (SE writes workspace index).
@@ -533,8 +731,8 @@ pub async fn seed_data(
 
     let mut minted = Vec::with_capacity(body.notifications.len());
     for row in &body.notifications {
-        if let Some(sender_name) = &row.sender_name {
-            let id = mint_sent_notification(&system, recipient.clone(), row, sender_name).await?;
+        if row.sender_name.is_some() || row.age_secs.is_some() {
+            let id = mint_notification(&system, recipient.clone(), row).await?;
             minted.push(id);
             continue;
         }
