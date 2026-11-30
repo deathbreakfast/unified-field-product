@@ -534,6 +534,7 @@ pub use permissions::AppPermissionManifest;
 pub use permissions::AppPermissionManifestProvider;
 pub use permissions::PermissionDomainSpec;
 pub use permissions::PermissionEnum;
+pub use permissions::{PermissionRequestDialog, PermissionRequestPort, RequestSentNotice};
 pub use permissions::PermissionSpec;
 
 #[cfg(feature = "ssr")]
