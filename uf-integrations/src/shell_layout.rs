@@ -119,8 +119,10 @@ pub fn UnifiedFieldShellLayout(
     let _session_expiry = uf_product::provide_session_expiry();
     // Shared with RequireAuthenticated + HelpTourPlayer so tours skip the gate.
     let _access_gate = provide_access_gate_state();
-    // Closed by default so Auto overlay mode does not open a drawer on first paint.
-    let sidebar_open = RwSignal::new(false);
+    // Open by default so wide layouts show the inline column. The server and first
+    // hydrate render inline (the media query is false until mount); Layout closes the
+    // sidebar when the viewport turns out to be narrow, so no drawer opens on first paint.
+    let sidebar_open = RwSignal::new(true);
     // A persistent shell no longer remounts on app-to-app navigation, so close the
     // overlay drawer when the route changes instead of relying on a remount to reset it.
     // At wide widths `sidebar_open` drives the inline column, which stays as the user left it.

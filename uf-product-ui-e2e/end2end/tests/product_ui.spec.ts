@@ -27,23 +27,39 @@ async function expectAppBarSingleRow(page: Page, testIds: string[]) {
 }
 
 test.describe("pw-shell", () => {
-  test("pw-shell-layout-default-closed-happy", async ({ page }) => {
+  test("pw-shell-layout-default-open-wide-happy", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto("/");
     await expect(page.getByTestId("unified-field-shell-layout")).toBeVisible({
       timeout: 60_000,
     });
     await waitForHydrated(page);
     await expect(page.getByTestId("shell-chrome-home")).toBeVisible();
-    // Sidebar starts closed (Auto); left nav exists in DOM but drawer should not be forced open.
-    await expect(page.getByTestId("shell-chrome-left-nav")).toBeAttached();
+    await expect(page.getByTestId("shell-chrome-left-nav")).toBeVisible();
   });
 
-  test("pw-shell-sidebar-toggle-happy", async ({ page }) => {
+  test("pw-shell-layout-default-closed-narrow-sad", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     await expect(page.getByTestId("unified-field-shell-layout")).toBeVisible({
       timeout: 60_000,
     });
     await waitForHydrated(page);
+    await expect(page.getByTestId("shell-chrome-home")).toBeVisible();
+    // The left nav stays in the DOM, but no drawer opens on load.
+    await expect(page.getByTestId("shell-chrome-left-nav")).toBeHidden();
+  });
+
+  test("pw-shell-sidebar-toggle-happy", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/");
+    await expect(page.getByTestId("unified-field-shell-layout")).toBeVisible({
+      timeout: 60_000,
+    });
+    await waitForHydrated(page);
+    await expect(page.getByTestId("shell-chrome-left-nav")).toBeVisible();
+    await page.getByRole("button", { name: /collapse navigation/i }).click();
+    await expect(page.getByTestId("shell-chrome-left-nav")).toBeHidden();
     await page.getByRole("button", { name: /expand navigation/i }).click();
     await expect(page.getByTestId("shell-chrome-left-nav")).toBeVisible();
   });
@@ -57,7 +73,6 @@ test.describe("pw-shell", () => {
       timeout: 60_000,
     });
     await waitForHydrated(page);
-    await page.getByRole("button", { name: /expand navigation/i }).click();
     await expect(page.getByTestId("shell-chrome-left-nav")).toBeVisible();
     await page.getByTestId("nav-apps").click();
     await expect(page).toHaveURL(/\/apps$/);
@@ -427,6 +442,26 @@ test.describe("pw-pages", () => {
     await expect(page.getByTestId("unified-field-coming-soon-page")).toBeVisible({
       timeout: 60_000,
     });
+  });
+
+  test("pw-app-bar-back-link-narrow-happy", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/coming-soon");
+    await waitForHydrated(page);
+    const back = page.getByTestId("app-bar-back-link");
+    await expect(back).toBeVisible({ timeout: 60_000 });
+    await expect(back).toContainText("Back to Home");
+  });
+
+  test("pw-app-bar-breadcrumbs-wide-happy", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/coming-soon");
+    await waitForHydrated(page);
+    await expect(page.getByTestId("unified-field-coming-soon-page")).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(page.getByTestId("app-bar-back-link")).toHaveCount(0);
+    await expect(page.getByTestId("app-bar")).toContainText("Coming soon");
   });
 
   test("pw-not-found-page-happy", async ({ page }) => {
