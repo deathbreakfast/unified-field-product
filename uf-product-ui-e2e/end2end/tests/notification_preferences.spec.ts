@@ -124,7 +124,7 @@ test.describe("pw-notification-prefs", () => {
     await codeInput.fill(wrong);
     await dialog.getByTestId("notification-prefs-phone-verify").click();
     await expect(dialog).toContainText("That code doesn't match.", { timeout: 30_000 });
-    await expect(dialog.getByText("Send a new code")).toBeVisible();
+    await expect(dialog.getByText("Send a new code", { exact: true })).toBeVisible();
 
     await codeInput.fill(code);
     await dialog.getByTestId("notification-prefs-phone-verify").click();
@@ -147,6 +147,8 @@ test.describe("pw-notification-prefs", () => {
   });
 
   test("pw-notification-prefs-digest-and-quiet-hours-save-happy", async ({ page }) => {
+    // Room below the pickers for their panel, which opens under the trigger.
+    await page.setViewportSize({ width: 1280, height: 1600 });
     await openPrefs(page);
     const delivery = page.getByTestId("notification-prefs-delivery");
     // Each change saves the whole settings row, so let one save land before the next.
@@ -165,6 +167,7 @@ test.describe("pw-notification-prefs", () => {
     await saved;
     const start = delivery.getByTestId("notification-prefs-quiet-start");
     await expect(start.getByRole("button").first()).toBeEnabled({ timeout: 30_000 });
+    await start.evaluate((el) => el.scrollIntoView({ block: "center" }));
     await start.getByRole("button").first().click();
     const panel = page.locator(".orbital-time-picker-panel").last();
     await panel
