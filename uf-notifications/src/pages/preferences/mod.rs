@@ -177,7 +177,11 @@ impl Prefs {
                 Ok(dto) => {
                     self.apps.try_set(apps);
                     self.accept(dto, quiet);
-                    self.load.try_set(LoadState::Ready);
+                    // Setting Ready again would remount the cards (and close
+                    // the accordion) after a quiet refresh.
+                    if self.load.try_get_untracked() != Some(LoadState::Ready) {
+                        self.load.try_set(LoadState::Ready);
+                    }
                 }
                 Err(_) if quiet => {}
                 Err(_) => {
