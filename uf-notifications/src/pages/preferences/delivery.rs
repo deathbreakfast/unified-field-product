@@ -221,7 +221,8 @@ pub fn DeliveryCard() -> impl IntoView {
     };
 
     view! {
-        <Card attr:data-testid="notification-prefs-delivery">
+        <div data-testid="notification-prefs-delivery">
+        <Card>
             <CardHeader>
                 <Subtitle2>"When we send"</Subtitle2>
             </CardHeader>
@@ -299,6 +300,7 @@ pub fn DeliveryCard() -> impl IntoView {
                 </Flex>
             </CardContent>
         </Card>
+        </div>
     }
 }
 

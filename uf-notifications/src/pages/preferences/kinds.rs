@@ -181,7 +181,8 @@ pub fn KindsCard() -> impl IntoView {
     });
 
     view! {
-        <Card attr:data-testid="notification-prefs-kinds">
+        <div data-testid="notification-prefs-kinds">
+        <Card>
             <CardHeader>
                 <Subtitle2>"What you get"</Subtitle2>
                 <CardHeaderDescription slot>
@@ -257,6 +258,7 @@ pub fn KindsCard() -> impl IntoView {
                 </Button>
             </CardFooter>
         </Card>
+        </div>
     }
 }
 

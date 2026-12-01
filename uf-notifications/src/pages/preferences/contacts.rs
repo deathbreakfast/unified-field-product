@@ -40,7 +40,8 @@ pub fn ContactsCard(
     let prefs = Prefs::use_context();
 
     view! {
-        <Card attr:data-testid="notification-prefs-contacts">
+        <div data-testid="notification-prefs-contacts">
+        <Card>
             <CardHeader>
                 <Subtitle2>"Where we reach you"</Subtitle2>
                 <CardHeaderDescription slot>
@@ -119,6 +120,7 @@ pub fn ContactsCard(
                 </Flex>
             </CardContent>
         </Card>
+        </div>
         <PhoneDialog />
     }
 }
