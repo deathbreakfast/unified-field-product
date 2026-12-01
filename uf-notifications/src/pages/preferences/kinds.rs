@@ -1,7 +1,5 @@
 //! What you get: each app's kinds with a switch per channel, saved on change.
 
-use std::collections::HashSet;
-
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use uf_product::components::{
@@ -157,7 +155,7 @@ pub fn KindsCard() -> impl IntoView {
     let groups = Signal::derive(move || prefs.rows.with(|rows| group_by_app(rows, prefs)));
     // The first app starts open, or the app of the kind named in the URL
     // (`#kind-<id>`, from the inbox's "Change how I get …"); others open on click.
-    let open = RwSignal::new(HashSet::new());
+    let open = prefs.open_apps;
     Effect::new(move |_| {
         let linked = linked_kind();
         let start = groups.with(|groups| {

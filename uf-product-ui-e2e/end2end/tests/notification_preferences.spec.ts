@@ -129,6 +129,8 @@ test.describe("pw-notification-prefs", () => {
     await codeInput.fill(code);
     await dialog.getByTestId("notification-prefs-phone-verify").click();
     await expect(dialog).toBeHidden({ timeout: 30_000 });
+    // Verifying refreshes the switches in place; the Welcome group stays open.
+    await expect(row).toBeVisible();
     await expect(page.getByTestId("notification-prefs-phone-status")).toHaveText("Verified");
     await expect(page.getByTestId("notification-prefs-phone-row")).toContainText(
       "+14155550142",

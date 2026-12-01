@@ -10,6 +10,8 @@ mod keeps_dialog;
 mod kinds;
 mod phone_dialog;
 
+use std::collections::HashSet;
+
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use orbital_core_components::ToastOptions;
@@ -133,6 +135,9 @@ pub(crate) struct Prefs {
     pub phone_number: RwSignal<Option<String>>,
     pub kinds_error: RwSignal<Option<SaveError>>,
     pub kinds_saved: RwSignal<bool>,
+    /// Apps whose kinds are expanded. Lives here, above every card, so a
+    /// refresh never closes what the person opened.
+    pub open_apps: RwSignal<HashSet<String>>,
     pub keeps_open: RwSignal<bool>,
     pub phone_open: RwSignal<bool>,
     pub toaster: Option<ToasterInjection>,
@@ -151,6 +156,7 @@ impl Prefs {
             phone_number: RwSignal::new(None),
             kinds_error: RwSignal::new(None),
             kinds_saved: RwSignal::new(false),
+            open_apps: RwSignal::new(HashSet::new()),
             keeps_open: RwSignal::new(false),
             phone_open: RwSignal::new(false),
             toaster: use_context::<ToasterInjection>(),
