@@ -7,9 +7,9 @@ use uf_product::components::{
 };
 use uf_product::primitives::{
     Accordion, AccordionHeader, AccordionItem, Badge, BadgeAppearance, BadgeColor, BadgeSize,
-    Button, ButtonAppearance, ButtonSize, Flex, FlexAlign, FlexGap, MessageBar, MessageBarActions,
-    MessageBarBody, MessageBarIntent, MessageBarLayout, Switch, SwitchBind, Table, TableBody,
-    TableCell, TableHeader, TableHeaderCell, TableRow,
+    Button, ButtonAppearance, ButtonSize, Field, Flex, FlexAlign, FlexGap, MessageBar,
+    MessageBarActions, MessageBarBody, MessageBarIntent, MessageBarLayout, Switch, SwitchBind,
+    Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow,
 };
 
 use super::{channel_on, with_channel, KindRow, Prefs, SaveError};
@@ -340,17 +340,20 @@ fn ChannelCell(row: KindRow, channel: NotificationChannel) -> impl IntoView {
             // the person's click, so only that saves.
             <span
                 data-testid=testid.clone()
-                aria-label=label.clone()
                 on:change=move |_| {
                     let on = switch.get_untracked();
                     save_channel(prefs, row.get_value(), channel, on);
                 }
             >
-                <Switch bind=SwitchBind {
-                    checked: switch.into(),
-                    disabled: pending.into(),
-                    ..Default::default()
-                } />
+                // A visually hidden Field label names the switch for screen
+                // readers ("Mentioned by email").
+                <Field label=label.clone() label_hidden=true>
+                    <Switch bind=SwitchBind {
+                        checked: switch.into(),
+                        disabled: pending.into(),
+                        ..Default::default()
+                    } />
+                </Field>
             </span>
         </Show>
     }
