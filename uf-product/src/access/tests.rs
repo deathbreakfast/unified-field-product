@@ -1011,14 +1011,19 @@ fn denied_info_carries_the_pending_request_across_a_reload() {
     });
     assert!(html.contains("Request sent"));
     assert!(html.contains("Sent at 14:02 UTC to Chronon admins"));
-    assert!(!html.contains("access-denied-request"), "no duplicate request");
+    assert!(
+        !html.contains("access-denied-request"),
+        "no duplicate request"
+    );
 }
 
 #[test]
 fn denied_info_without_pending_request_still_offers_one() {
     let info = DeniedInfo::from_load(&Ok(AccessLoad::Ready(reader_view())));
     assert!(info.pending.is_none());
-    assert!(DeniedInfo::from_load(&Ok(AccessLoad::Unwired)).pending.is_none());
+    assert!(DeniedInfo::from_load(&Ok(AccessLoad::Unwired))
+        .pending
+        .is_none());
 }
 
 #[test]

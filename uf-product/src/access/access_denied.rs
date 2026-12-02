@@ -191,8 +191,16 @@ pub fn AccessDenied(
     let render = move |info: DeniedInfo| {
         resource.with_value(|r| {
             action.with_value(|a| {
-                purpose
-                    .with_value(|p| denied_view(r, a, p.as_deref(), &info, sent_for(sent.get(), &info), on_request))
+                purpose.with_value(|p| {
+                    denied_view(
+                        r,
+                        a,
+                        p.as_deref(),
+                        &info,
+                        sent_for(sent.get(), &info),
+                        on_request,
+                    )
+                })
             })
         })
     };

@@ -6,10 +6,10 @@
 use leptos::prelude::*;
 
 use super::parts::{principal_persona, tint_badge};
-use crate::picker_listing as shared;
 use super::server::{search_access_principals, MIN_QUERY_CHARS};
 use super::{AccessEntry, PrincipalKind, PrincipalRef, PrincipalResults, Role};
 use crate::components::{Caption2, Tag, TagAppearance, TagSize};
+use crate::picker_listing as shared;
 use crate::primitives::{Combobox, ComboboxAppearance, ComboboxBind, Flex, FlexGap};
 
 /// One pickable row: a principal, and the role it already holds on the card, if any.
@@ -122,7 +122,9 @@ pub fn listing_view(listing: PickerListing) -> impl IntoView {
             shared::group_view(PREFIX, group.key, group.label, rows)
         })
         .collect_view();
-    let status = listing.status.map(|text| shared::status_option(PREFIX, text));
+    let status = listing
+        .status
+        .map(|text| shared::status_option(PREFIX, text));
     view! { {groups} {status} }
 }
 

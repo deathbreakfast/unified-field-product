@@ -515,9 +515,9 @@ pub mod detail_extensions;
 pub mod floating_actions;
 pub mod nav;
 pub mod paths;
+pub mod permissions;
 #[cfg(any(feature = "ssr", feature = "hydrate"))]
 pub mod picker_listing;
-pub mod permissions;
 pub mod routes;
 pub mod search_sources;
 pub mod services;
