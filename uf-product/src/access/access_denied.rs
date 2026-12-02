@@ -18,6 +18,8 @@ pub struct DeniedInfo {
     pub roles: Vec<Role>,
     /// True when the host wired no backend, so nobody can grant anything.
     pub unwired: bool,
+    /// The reader's open request, from the load, so a reload still shows "Request sent".
+    pub pending: Option<AccessRequestReceipt>,
 }
 
 impl DeniedInfo {
@@ -29,6 +31,7 @@ impl DeniedInfo {
                 owners: view.owner_names(),
                 roles: view.roles.clone(),
                 unwired: false,
+                pending: view.pending_request.clone(),
             },
             Ok(AccessLoad::Unwired) => Self {
                 unwired: true,
@@ -93,7 +96,7 @@ pub(crate) fn denied_view(
             </span>
         }
     });
-    let action_area = match (sent, info.unwired) {
+    let action_area = match (sent.or_else(|| info.pending.clone()), info.unwired) {
         (_, true) => None,
         (Some(receipt), false) => {
             let caption = sent_caption(receipt.sent_at, &info.owners);
@@ -142,7 +145,8 @@ pub(crate) fn denied_view(
 ///
 /// Names the missing action in words ("You need View on billing-rollup to see this job's runs
 /// and logs.") and the owners who review requests, with Request access. After sending it
-/// shows "Request sent" and the time, and offers no second request.
+/// shows "Request sent" and the time, and offers no second request. A request the backend still has
+/// open ([`AccessView::pending_request`](super::AccessView::pending_request)) shows the same way after a reload.
 ///
 /// ```rust,ignore
 /// use leptos::prelude::*;
@@ -291,7 +295,13 @@ pub fn DeniedActionButton(
 
     view! {
         {move || action.with_value(|a| {
-            label.with_value(|l| denied_action_view(l, a, tooltip, sent.get(), on_ask))
+            label.with_value(|l| denied_action_view(
+                l,
+                a,
+                tooltip,
+                sent.get() || info.with(|i| i.pending.is_some()),
+                on_ask,
+            ))
         })}
         <RequestAccessDialog
             open=dialog_open
