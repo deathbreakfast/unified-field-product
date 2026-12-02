@@ -1,20 +1,16 @@
 //! [`PrincipalPicker`]: one typeahead for teams, groups and people.
-
-use std::time::Duration;
+//!
+//! The search, group, row and status drawing is [`crate::picker_listing`], shared with
+//! `lepton-shell`'s `PersonPicker`.
 
 use leptos::prelude::*;
 
 use super::parts::{principal_persona, tint_badge};
+use crate::picker_listing as shared;
 use super::server::{search_access_principals, MIN_QUERY_CHARS};
 use super::{AccessEntry, PrincipalKind, PrincipalRef, PrincipalResults, Role};
 use crate::components::{Caption2, Tag, TagAppearance, TagSize};
-use crate::primitives::{
-    Combobox, ComboboxAppearance, ComboboxBind, ComboboxOption, ComboboxOptionGroup, Flex,
-    FlexAlign, FlexGap, FlexJustify, SpacingHorizontal, SpacingInset, SpacingVertical,
-};
-
-/// Wait after the last keystroke before searching.
-const DEBOUNCE: Duration = Duration::from_millis(200);
+use crate::primitives::{Combobox, ComboboxAppearance, ComboboxBind, Flex, FlexGap};
 
 /// One pickable row: a principal, and the role it already holds on the card, if any.
 #[derive(Clone, Debug, PartialEq)]
@@ -91,107 +87,29 @@ pub fn build_listing(
     PickerListing { groups, status }
 }
 
-/// Server answers, keyed by the query they answer.
-type Answers = RwSignal<Option<(String, PrincipalResults)>>;
-
-/// Searches 200 ms after `query` stops changing, once it has two characters. Stale answers
-/// are dropped.
-fn debounced_search(query: RwSignal<String>) -> (Answers, RwSignal<Option<String>>) {
-    let results: Answers = RwSignal::new(None);
-    let search_error = RwSignal::new(None::<String>);
-    let generation = StoredValue::new(0_u64);
-    Effect::new(move |_| {
-        let q = query.get().trim().to_string();
-        generation.update_value(|g| *g += 1);
-        let current = generation.get_value();
-        search_error.set(None);
-        if q.chars().count() < MIN_QUERY_CHARS {
-            results.set(None);
-            return;
-        }
-        // The timer fires outside any owner; run the search under the picker's, so it stops
-        // with the picker.
-        let owner = Owner::current();
-        set_timeout(
-            move || {
-                if generation.try_get_value() != Some(current) {
-                    return;
-                }
-                let Some(owner) = owner else {
-                    return;
-                };
-                owner.with(|| {
-                    leptos::task::spawn_local_scoped(async move {
-                        let outcome = search_access_principals(q.clone()).await;
-                        if generation.try_get_value() != Some(current) {
-                            return;
-                        }
-                        match outcome {
-                            Ok(found) => {
-                                results.try_set(Some((q, found)));
-                            }
-                            Err(e) => {
-                                results.try_set(Some((q, PrincipalResults::default())));
-                                search_error.try_set(Some(e.to_string()));
-                            }
-                        }
-                    });
-                });
-            },
-            DEBOUNCE,
-        );
-    });
-    (results, search_error)
-}
-
-fn status_option(text: &'static str) -> impl IntoView {
-    view! {
-        <ComboboxOption text=text value="__status__" disabled=Signal::from(true)>
-            <span data-testid="principal-picker-status">
-                <Caption2>{text}</Caption2>
-            </span>
-        </ComboboxOption>
-    }
-}
+const PREFIX: &str = "principal-picker";
 
 fn row_view(row: PickerRow) -> impl IntoView {
     let key = row.principal.key();
-    let disabled = row.existing.is_some();
     let team = matches!(row.principal.kind, PrincipalKind::Team { .. })
-        .then(|| tint_badge("Team", "principal-picker-team-badge"));
-    let existing = row.existing.map(|role| {
+        .then(|| tint_badge("Team", "principal-picker-team-badge").into_any());
+    let existing = row.existing.clone().map(|role| {
         view! {
             <span data-testid="principal-picker-existing-role">
                 <Caption2>{role.label()}</Caption2>
             </span>
         }
+        .into_any()
     });
-    let persona = principal_persona(&row.principal);
-    // The vertical inset keeps every row a 44 px touch target on a phone.
-    view! {
-        <ComboboxOption
-            text=row.principal.label.clone()
-            value=key.clone()
-            disabled=Signal::from(disabled)
-        >
-            <Flex
-                justify=FlexJustify::SpaceBetween
-                align=FlexAlign::Center
-                gap=FlexGap::Small
-                full_width=true
-                padding=SpacingInset::symmetric(SpacingHorizontal::None, SpacingVertical::XS)
-                attr:data-testid="principal-picker-row"
-                attr:data-key=key
-                attr:data-disabled=disabled.to_string()
-            >
-                <Flex gap=FlexGap::Small align=FlexAlign::Center>
-                    {persona}
-                    {team}
-                </Flex>
-                {existing}
-            </Flex>
-        </ComboboxOption>
-    }
+    shared::row_view(
+        PREFIX,
+        key,
+        row.principal.label.clone(),
+        row.existing.is_some(),
+        principal_persona(&row.principal),
+        team,
+        existing,
+    )
 }
 
 /// The open list's groups, then its status line.
@@ -201,18 +119,10 @@ pub fn listing_view(listing: PickerListing) -> impl IntoView {
         .into_iter()
         .map(|group| {
             let rows = group.rows.into_iter().map(row_view).collect_view();
-            view! {
-                <ComboboxOptionGroup
-                    label=group.label
-                    attr:data-testid="principal-picker-group"
-                    attr:data-group=group.key
-                >
-                    {rows}
-                </ComboboxOptionGroup>
-            }
+            shared::group_view(PREFIX, group.key, group.label, rows)
         })
         .collect_view();
-    let status = listing.status.map(status_option);
+    let status = listing.status.map(|text| shared::status_option(PREFIX, text));
     view! { {groups} {status} }
 }
 
@@ -247,7 +157,8 @@ pub fn PrincipalPicker(
     let selected = RwSignal::new(Vec::<String>::new());
     // Rows the list has offered, so a pick resolves after the list has moved on.
     let shown = StoredValue::new(Vec::<PrincipalRef>::new());
-    let (results, search_error) = debounced_search(query);
+    let (results, search_error) =
+        shared::debounced_search(query, MIN_QUERY_CHARS, search_access_principals);
 
     let listing = Memo::new(move |_| {
         let q = query.get();
