@@ -2,16 +2,16 @@ use leptos::prelude::*;
 use turf::inline_style_sheet_values;
 use uf_product::components::{
     Caption1, Card, CardContent, CardFooter, CardHeader, CardHeaderDescription, CardSectionBorder,
-    Skeleton, SkeletonItem, SpacingSize, Subtitle2, Title3,
+    Skeleton, SkeletonItem, SpacingSize, Subtitle2,
 };
 use uf_product::primitives::{Button, ButtonAppearance, Flex, FlexAlign};
 
 /// Loading skeleton for the app detail overview card.
+///
+/// The title is a skeleton line too, so a slug that turns out not to name an
+/// app is never shown as if it did.
 #[component]
-pub fn WelcomeCardSkeleton(
-    /// Title text.
-    title: String,
-) -> impl IntoView {
+pub fn WelcomeCardSkeleton() -> impl IntoView {
     let (style_sheet, class_names) = inline_style_sheet_values! {
         .Card {
             width: 100%;
@@ -23,6 +23,7 @@ pub fn WelcomeCardSkeleton(
             flex-direction: column;
         }
 
+        .LineTitle { width: 40%; height: 24px; border-radius: 6px; }
         .LineWide { width: 100%; height: 14px; border-radius: 6px; }
         .LineMed { width: 75%; height: 14px; border-radius: 6px; }
 
@@ -55,7 +56,7 @@ pub fn WelcomeCardSkeleton(
         <style>{style_sheet}</style>
         <Card class=class_names.card>
             <CardHeader>
-                <Title3>{title}</Title3>
+                <Skeleton><SkeletonItem class=class_names.line_title /></Skeleton>
                 <CardHeaderDescription slot>
                     <Subtitle2>"Overview"</Subtitle2>
                 </CardHeaderDescription>

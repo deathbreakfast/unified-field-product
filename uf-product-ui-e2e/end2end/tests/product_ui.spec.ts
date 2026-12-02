@@ -677,7 +677,17 @@ test.describe("pw-apps", () => {
     await expect(page.getByTestId("app-detail-page")).toBeVisible({
       timeout: 60_000,
     });
-    await expect(page.getByText("App not found.")).toHaveCount(0);
+    await expect(page.getByTestId("app-detail-not-found")).toHaveCount(0);
+
+    // The app bar trail reads Apps (a link back to the directory), then the app.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const bar = page.getByTestId("app-bar");
+    // This app is itself called Apps: the current crumb is its name, no href.
+    const current = bar.locator('[aria-current="page"]');
+    await expect(current).toHaveText("Apps", { timeout: 30_000 });
+    await expect(current).not.toHaveAttribute("href", /.*/);
+    await expect(bar.locator('a[href="/apps"]')).toHaveText("Apps");
+    await expect(page.getByRole("button", { name: /back to apps/i })).toHaveCount(0);
   });
 
   test("pw-apps-detail-overview-links-happy", async ({ page }) => {
@@ -747,9 +757,11 @@ test.describe("pw-apps", () => {
     await expect(page.getByTestId("app-detail-page")).toBeVisible({
       timeout: 60_000,
     });
-    await expect(page.getByText("App not found.")).toBeVisible({
-      timeout: 30_000,
-    });
+    const notFound = page.getByTestId("app-detail-not-found");
+    await expect(notFound).toBeVisible({ timeout: 30_000 });
+    await expect(notFound).toContainText("No app called zz-no-such-app");
+    await notFound.getByTestId("app-detail-browse-apps").click();
+    await expect(page).toHaveURL(/\/apps\/?$/, { timeout: 30_000 });
   });
 
   test("pw-apps-detail-extension-slot-renders-happy", async ({ page }) => {
@@ -786,9 +798,9 @@ test.describe("pw-apps", () => {
     await expect(page.getByTestId("app-detail-page")).toBeVisible({
       timeout: 60_000,
     });
-    await expect(page.getByText("App not found.")).toBeVisible({
-      timeout: 30_000,
-    });
+    const notFound = page.getByTestId("app-detail-not-found");
+    await expect(notFound).toBeVisible({ timeout: 30_000 });
+    await expect(notFound).toContainText("No app called zz-no-such-app");
     await expect(page.getByTestId("uf-app-detail-extension-probe")).toHaveCount(0);
   });
 });

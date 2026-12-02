@@ -6,8 +6,8 @@ use leptos_router::components::{Outlet, ParentRoute, Redirect, Route, Router, Ro
 use leptos_router::path;
 use uf_apps::UfAppsRoutes;
 use uf_integrations::{
-    provide_shell_auth_menu, RoutedAppBar, ShellAppBar, ShellFloatingActions, ShellLeftNav,
-    UnifiedFieldShellLayout,
+    provide_app_bar_trail, provide_shell_auth_menu, RoutedAppBar, ShellAppBar,
+    ShellFloatingActions, ShellLeftNav, UnifiedFieldShellLayout,
 };
 use uf_notifications::NotificationsRoutes;
 use uf_product::components::{
@@ -60,6 +60,12 @@ pub fn App() -> impl IntoView {
     {
         crate::wire_e2e_permissions();
         provide_context(crate::e2e_higgs_config());
+        // Shell pages no app owns file against this repo; `/coming-soon` keeps
+        // none so the missing-repository state stays testable.
+        uf_help::set_host_repository(
+            "https://github.com/unified-field-dev/unified-field-product",
+            &["/coming-soon"],
+        );
     }
     uf_product::provide_apps_launcher_open();
     provide_shell_auth_menu(|| view! { <HarnessAuthMenu /> });
@@ -116,6 +122,7 @@ pub fn App() -> impl IntoView {
 fn ChromeShell() -> impl IntoView {
     let selected_value = RwSignal::new(None::<String>);
     let open_categories = RwSignal::new(Vec::<String>::new());
+    provide_app_bar_trail();
 
     view! {
         <UnifiedFieldShellLayout>

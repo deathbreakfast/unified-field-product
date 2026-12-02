@@ -14,6 +14,7 @@
 //! |---------|-----|
 //! | Top app bar for a product shell | [`UnifiedFieldAppBar`] |
 //! | Breadcrumb trail (reactive; phone shows a back link) | [`BreadcrumbLink`] |
+//! | A routed page's trail in [`RoutedAppBar`] | [`provide_app_bar_trail`], [`use_app_bar_trail`] |
 //! | Host-provided auth menu region | [`ShellAuthMenu`] |
 //! | Host-controlled trailing utilities | [`AppBarUtilities`] slot (omit for [`DefaultAppBarUtilities`]) |
 //! | Optional search region | [`AppBarSearchSlot`] |
@@ -71,6 +72,32 @@ impl BreadcrumbLink {
             url: url.into(),
         }
     }
+}
+
+/// Trail a routed page hands to [`RoutedAppBar`], provided by [`provide_app_bar_trail`].
+#[derive(Clone, Copy)]
+struct AppBarTrail(RwSignal<Vec<BreadcrumbLink>>);
+
+/// Let pages under this component set the [`RoutedAppBar`] trail.
+///
+/// Call it in the host's shell component, the one that renders both
+/// [`RoutedAppBar`] and the routed pages, so the bar and the pages share it.
+pub fn provide_app_bar_trail() {
+    provide_context(AppBarTrail(RwSignal::new(Vec::new())));
+}
+
+/// Show `trail` in the [`RoutedAppBar`] while the calling page is mounted.
+///
+/// The last crumb is the current page. The bar clears the trail when the page
+/// unmounts. Does nothing when the host never called [`provide_app_bar_trail`].
+pub fn use_app_bar_trail(trail: Signal<Vec<BreadcrumbLink>>) {
+    let Some(AppBarTrail(shared)) = use_context::<AppBarTrail>() else {
+        return;
+    };
+    Effect::new(move |_| shared.set(trail.get()));
+    on_cleanup(move || {
+        let _ = shared.try_set(Vec::new());
+    });
 }
 
 #[component]
@@ -387,6 +414,9 @@ pub fn UnifiedFieldAppBar(
 /// moving between apps updates the name and avatar without remounting the bar
 /// (no data refetch, no notifications socket reconnect). Mount it inside
 /// [`crate::UnifiedFieldShellLayout`]; the stock app layouts then skip their own shell.
+///
+/// Pages set the bar's breadcrumbs with [`use_app_bar_trail`] once the host has
+/// called [`provide_app_bar_trail`] above both the bar and the routes.
 #[component]
 pub fn RoutedAppBar(
     /// Route table, the same one passed to `PageViewTracker`.
@@ -407,9 +437,15 @@ pub fn RoutedAppBar(
             .map_or_else(|| fallback_name.clone(), |e| e.app_name.to_string())
     });
     let app_id = Signal::derive(move || current.get().map_or("shell", |e| e.app_id));
+    let trail = use_context::<AppBarTrail>().map(|AppBarTrail(t)| Signal::from(t));
 
     view! {
-        <UnifiedFieldAppBar app_name=app_name app_id=app_id homepage_url="/".to_string()>
+        <UnifiedFieldAppBar
+            app_name=app_name
+            app_id=app_id
+            homepage_url="/".to_string()
+            breadcrumbs=trail.unwrap_or_else(|| Signal::stored(Vec::new()))
+        >
             <ShellAuthMenu slot:auth_menu>
                 <crate::HostAuthMenu />
             </ShellAuthMenu>
