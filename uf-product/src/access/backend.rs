@@ -509,7 +509,9 @@ pub fn is_last_owner(err: &impl std::fmt::Display) -> bool {
 #[cfg(feature = "ssr")]
 #[async_trait::async_trait]
 pub trait ResourceAccessBackend: Send + Sync {
-    /// Who can act on `resource`, as the reader sees it.
+    /// Who can act on `resource`, as the reader sees it. Fill [`AccessView::pending_request`]
+    /// with the reader's open request so the denied state keeps showing "Request sent" after
+    /// a reload.
     async fn access(&self, resource: &ResourceRef) -> Result<AccessView, AccessError>;
     /// Give `principal` exactly `role` on `resource`, replacing their grants in one write.
     async fn set_role(
