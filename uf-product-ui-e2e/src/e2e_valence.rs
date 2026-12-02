@@ -22,11 +22,22 @@ struct E2eState {
 
 static E2E_STATE: OnceLock<Arc<E2eState>> = OnceLock::new();
 
-struct SqliteHiggsFactory(RouterValenceFactory);
+struct SqliteHiggsFactory {
+    router: RouterValenceFactory,
+    /// System handle carrying the host's Valence extensions (the fake Text
+    /// channel); session handles are this with the session actor.
+    template: Valence,
+}
 
 impl HiggsValenceFactory for SqliteHiggsFactory {
     fn build(&self, actor_json: &serde_json::Value) -> anyhow::Result<Valence> {
-        self.0.build(actor_json).map_err(|e| anyhow::anyhow!("{e}"))
+        // The router factory validates and parses the actor; the template adds
+        // the extensions it can't install.
+        let session = self
+            .router
+            .build(actor_json)
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
+        Ok(self.template.with_actor(session.actor().clone()))
     }
 }
 
@@ -97,14 +108,16 @@ pub async fn init_e2e_valence() -> Arc<Valence> {
     let default_key = valence::router_key("default", SQLITE_ENGINE_ID);
     let _mem_key = valence::router_key("default", MEM_ENGINE_ID);
 
-    let system = Valence::builder()
-        .database_router(Arc::clone(&router))
-        .default_backend_key(default_key.clone())
-        .with_actor(Actor::System {
-            operation: "e2e_product_host".into(),
-        })
-        .build()
-        .expect("e2e Valence");
+    let system = crate::e2e_notify_contacts::install_fake_text_channel(
+        Valence::builder()
+            .database_router(Arc::clone(&router))
+            .default_backend_key(default_key.clone()),
+    )
+    .with_actor(Actor::System {
+        operation: "e2e_product_host".into(),
+    })
+    .build()
+    .expect("e2e Valence");
 
     system
         .sync_typed_tables_from_registry()
@@ -114,12 +127,14 @@ pub async fn init_e2e_valence() -> Arc<Valence> {
     seed_user(record_id_tail(E2E_VERIFIED_SESSION_USER), &system).await;
     seed_user(record_id_tail(E2E_UNVERIFIED_SESSION_USER), &system).await;
 
-    let factory: Arc<dyn HiggsValenceFactory> =
-        Arc::new(SqliteHiggsFactory(RouterValenceFactory::new(
+    let factory: Arc<dyn HiggsValenceFactory> = Arc::new(SqliteHiggsFactory {
+        router: RouterValenceFactory::new(
             Arc::clone(&router),
             RouterValenceFactoryConfig::new(default_key)
                 .actor_json_policy(external_actor_json_policy()),
-        )));
+        ),
+        template: system.clone(),
+    });
     let higgs = Arc::new(
         HiggsConfig::builder()
             .valence_factory_arc(factory)

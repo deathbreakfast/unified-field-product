@@ -78,6 +78,13 @@ real `AuthContext` (harness session keys — not a duplicate of lepton auth funn
 | `pw-notifications-safe-url-nav-happy` | happy | Inbox row navigates to safe path |
 | `pw-notifications-unsafe-url-fallback-sad` | sad | Unsafe inbox URL stays on inbox |
 | `pw-notifications-inbox-pagination-happy` | happy | Inbox infinite scroll past first page |
+| `pw-notification-prefs-email-saves-and-survives-reload-happy` | happy | Preferences: email switch shows Saved and is still on after reload |
+| `pw-notification-prefs-save-failure-restores-switch-sad` | sad | Preferences: failed save names the kind and channel, puts the switch back; Try again saves |
+| `pw-notification-prefs-unverified-email-verify-first-sad` | sad | Preferences: unverified email shows the warning bar and Verify first cells |
+| `pw-notification-prefs-add-phone-enables-text-happy` | happy | Preferences: add phone, wrong code error, right code verifies; Text switch saves |
+| `pw-notification-prefs-digest-and-quiet-hours-save-happy` | happy | Preferences: daily digest and quiet hours save and survive reload |
+| `pw-notification-prefs-keeps-dialog-happy` | happy | Preferences: What notifications keep dialog opens and closes |
+| `pw-notification-prefs-phone-one-column-happy` | happy | Preferences at 390px: cards stack in one column, no sideways scroll |
 | `help-spotlight-once-anon` | happy | Anon `/coming-soon` tour shows once; reload stays quiet |
 | `help-spotlight-once-authed` | happy | Authed `/apps` tour shows once across reload |
 | `help-spotlight-replay-current-route` | happy | Replay reopens tour on current route |
