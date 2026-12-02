@@ -166,8 +166,8 @@ pub use help_steps::ensure_help_steps_linked;
 pub use layout::NotificationsLayout;
 pub use lazy_routes::NotificationsAuthGuardRouteView;
 #[cfg(feature = "lazy-routes")]
-pub use lazy_routes::{prefetch_family, NotificationsInboxRoute};
-pub use pages::NotificationsInboxPage;
+pub use lazy_routes::{prefetch_family, NotificationPreferencesRoute, NotificationsInboxRoute};
+pub use pages::{NotificationPreferencesPage, NotificationsInboxPage};
 pub use surface_layout::{BELL_DROPDOWN_MAX_WIDTH, BELL_DROPDOWN_MIN_WIDTH, INBOX_MIN_WIDTH};
 
 /// `uf_app!` id for the notifications product (`notifications-mount-host` mirrors this).
@@ -216,6 +216,10 @@ pub fn NotificationsRoutes() -> impl leptos_router::MatchNestedRoutes + Clone {
         view! {
             <ParentRoute path=path!("notifications") view=NotificationsAuthGuardRouteView>
                 <Route path=path!("") view={Lazy::<NotificationsInboxRoute>::new()} />
+                <Route
+                    path=path!("preferences")
+                    view={Lazy::<NotificationPreferencesRoute>::new()}
+                />
             </ParentRoute>
         }
         .into_inner()
@@ -225,6 +229,7 @@ pub fn NotificationsRoutes() -> impl leptos_router::MatchNestedRoutes + Clone {
         view! {
             <ParentRoute path=path!("notifications") view=NotificationsAuthGuardRouteView>
                 <Route path=path!("") view=NotificationsInboxPage />
+                <Route path=path!("preferences") view=NotificationPreferencesPage />
             </ParentRoute>
         }
         .into_inner()

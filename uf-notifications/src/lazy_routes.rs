@@ -19,6 +19,7 @@ pub fn NotificationsAuthGuardRouteView() -> impl IntoView {
 #[cfg(feature = "lazy-routes")]
 pub async fn prefetch_family() {
     NotificationsInboxRoute::preload().await;
+    NotificationPreferencesRoute::preload().await;
 }
 
 /// Lazy `/notifications` inbox page.
@@ -40,5 +41,25 @@ impl LazyRoute for NotificationsInboxRoute {
 
     fn view(_this: Self) -> AnyView {
         view! { <NotificationsInboxPage /> }.into_any()
+    }
+}
+
+/// Lazy `/notifications/preferences` page.
+#[cfg(feature = "lazy-routes")]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NotificationPreferencesRoute;
+
+#[cfg(feature = "lazy-routes")]
+use crate::pages::NotificationPreferencesPage;
+
+#[cfg(feature = "lazy-routes")]
+#[lazy_route]
+impl LazyRoute for NotificationPreferencesRoute {
+    fn data() -> Self {
+        Self
+    }
+
+    fn view(_this: Self) -> AnyView {
+        view! { <NotificationPreferencesPage /> }.into_any()
     }
 }

@@ -5,11 +5,14 @@
 //! a direct `uf-notifications-api` dependency in every module.
 
 pub use uf_notifications_api::{
-    get_inbox_by_request, get_notification_count, get_notifications_page, get_today_count,
-    get_unread_count, get_unread_notifications_page, get_unread_notifications_preview,
-    list_notification_kinds, list_notifications, mark_all_notifications_read,
-    mark_notification_read, mark_notification_unread, subscribe_get_unread_count, NotificationDto,
-    NotificationInboxFilter, NotificationReadFilter, Page, PageRequest,
+    confirm_phone_verification, get_inbox_by_request, get_notification_count,
+    get_notification_preferences, get_notifications_page, get_today_count, get_unread_count,
+    get_unread_notifications_page, get_unread_notifications_preview, list_notification_kinds,
+    list_notifications, mark_all_notifications_read, mark_notification_read,
+    mark_notification_unread, set_notification_channel, set_notification_settings,
+    start_phone_verification, subscribe_get_unread_count, ChannelsDto, DigestFrequency, KindDto,
+    KindPreferenceDto, NotificationChannel, NotificationDto, NotificationInboxFilter,
+    NotificationReadFilter, Page, PageRequest, PreferencesDto, SettingsDto,
 };
 
 pub use crate::sender::{

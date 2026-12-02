@@ -318,6 +318,7 @@ mod tests {
                 title: title.into(),
                 message: String::new(),
                 created_at: "just now".into(),
+                created_at_rfc3339: String::new(),
                 url: None,
                 is_read: false,
                 kind_id: None,
