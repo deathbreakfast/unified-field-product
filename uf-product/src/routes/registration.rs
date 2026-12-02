@@ -18,6 +18,41 @@
 //!
 //! Runnable inventory proof: `cargo run -p uf-product --example uf_app_registration --features ssr`.
 
+/// What kind of runtime an application registration describes.
+///
+/// Registered apps default to [`AppKind::WebApp`]. Directory and admin surfaces use
+/// [`AppKind::as_str`] as a stable filter key and [`AppKind::label`] for display.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum AppKind {
+    /// Interactive app with routes in the shell.
+    #[default]
+    WebApp,
+    /// Long-running backend service without its own UI.
+    Service,
+    /// Background worker that runs jobs or consumes queues.
+    Worker,
+}
+
+impl AppKind {
+    /// Stable machine key: `"web_app"`, `"service"` or `"worker"`.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::WebApp => "web_app",
+            Self::Service => "service",
+            Self::Worker => "worker",
+        }
+    }
+
+    /// Human-friendly label for tables and filters.
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::WebApp => "Web app",
+            Self::Service => "Service",
+            Self::Worker => "Worker",
+        }
+    }
+}
+
 /// Registration entry for a single Orbital application.
 ///
 /// App crates usually create this indirectly via `uf_app!`. The registration is
@@ -45,6 +80,9 @@ pub struct AppRegistration {
 
     /// Primary route prefix for the app, such as `"/counter"`.
     pub route_path: &'static str,
+
+    /// Runtime kind of the app; `uf_app!` defaults it to [`AppKind::WebApp`].
+    pub kind: AppKind,
 
     /// Optional source repository URL (for example a GitHub repo page).
     pub repository: Option<&'static str>,
