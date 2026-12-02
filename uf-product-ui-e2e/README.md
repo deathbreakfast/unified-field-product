@@ -44,6 +44,8 @@ real `AuthContext` (harness session keys — not a duplicate of lepton auth funn
 | `pw-auth-gate-permission-denied-sad` | sad | Permission gate dialog when `e2e.permission.deny` |
 | `pw-auth-gate-permission-allow-happy` | happy | Seed `permission_allow`; `/gate/permission-allow` shows content |
 | `pw-auth-gate-permission-request-redirect-sad` | sad | Request Permission → `/permission/permissions` |
+| `pw-session-expiry-reopens-signin-happy` | happy | Server fn returns `unauthenticated_error()` and reports it; harness sign-in dialog opens on `/gate/session-expiry?tab=a`, URL keeps path and query |
+| `pw-session-expiry-signout-no-dialog-sad` | sad | Deliberate sign-out (no report) shows the gate but never opens the sign-in dialog |
 | `pw-apps-index-list-filter-happy` | happy | Index lists apps; filter `Welcome` keeps welcome card |
 | `pw-apps-index-filter-empty-sad` | sad | Unknown filter → empty state |
 | `pw-apps-detail-happy` | happy | Index → Open → detail without not-found |

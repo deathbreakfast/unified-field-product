@@ -38,3 +38,5 @@ notification_preferences.spec.ts › pw-notification-prefs › pw-notification-p
 notification_preferences.spec.ts › pw-notification-prefs › pw-notification-prefs-digest-and-quiet-hours-save-happy
 notification_preferences.spec.ts › pw-notification-prefs › pw-notification-prefs-keeps-dialog-happy
 notification_preferences.spec.ts › pw-notification-prefs › pw-notification-prefs-phone-one-column-happy
+product_ui.spec.ts › pw-auth-gates › pw-session-expiry-reopens-signin-happy
+product_ui.spec.ts › pw-auth-gates › pw-session-expiry-signout-no-dialog-sad
