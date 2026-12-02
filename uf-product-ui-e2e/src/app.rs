@@ -20,8 +20,8 @@ use crate::gate_demos::E2eAuthProvider;
 use crate::harness_auth_menu::HarnessAuthMenu;
 use crate::pages::{
     AdaptiveSheetPage, AuthSignInPage, ComingSoonDemoPage, GateEmailPage, GatePermissionAllowPage,
-    GatePermissionPage, GateSessionExpiryPage, HelpFixtureDeferredPage, HomePage, NotFoundDemoPage, PermissionRequestPage,
-    ScrollChromePage, UtilitiesOverridePage, WorkspaceSearchHitPage,
+    GatePermissionPage, GateSessionExpiryPage, HelpFixtureDeferredPage, HomePage, NotFoundDemoPage,
+    PermissionRequestPage, ScrollChromePage, UtilitiesOverridePage, WorkspaceSearchHitPage,
 };
 use uf_product::telemetry::{PageViewTracker, UfAppRouteEntry};
 

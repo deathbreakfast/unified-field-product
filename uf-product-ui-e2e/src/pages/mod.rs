@@ -16,7 +16,9 @@ mod workspace_search_hit;
 pub use adaptive_sheet::AdaptiveSheetPage;
 pub use auth::AuthSignInPage;
 pub use coming_soon::ComingSoonDemoPage;
-pub use gates::{GateEmailPage, GatePermissionAllowPage, GatePermissionPage, GateSessionExpiryPage};
+pub use gates::{
+    GateEmailPage, GatePermissionAllowPage, GatePermissionPage, GateSessionExpiryPage,
+};
 pub use help_fixture::HelpFixtureDeferredPage;
 pub use home::HomePage;
 pub use not_found::NotFoundDemoPage;
