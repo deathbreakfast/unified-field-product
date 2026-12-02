@@ -2,16 +2,18 @@
 
 use leptos::prelude::*;
 use leptos_router::hooks::use_location;
-use uf_product::components::{Step, StepStatus, Stepper};
+use uf_product::components::{Body1, Caption1, CopyButton, Step, StepStatus, Stepper};
 use uf_product::primitives::{
     Button, ButtonAppearance, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface,
-    DialogTitle, Flex, FlexGap, Link, MessageBar, MessageBarIntent, OpenBind,
+    DialogTitle, Flex, FlexAlign, FlexGap, Link, MessageBar, MessageBarActions, MessageBarBody,
+    MessageBarIntent, MessageBarLayout, OpenBind, Spinner, SpinnerSize,
 };
 
 use super::bug_form::BugFormFields;
 use super::feature_form::FeatureFormFields;
 use super::intro::github_deep_link;
 use super::security_form::SecurityFormFields;
+use crate::parse_github_owner_repo;
 use crate::server::{
     help_repository_for_route, submit_help_bug_report, submit_help_feature_request,
     submit_help_security_report,
@@ -77,9 +79,27 @@ pub fn HelpReportDialog(
             if !is_open {
                 return None;
             }
-            help_repository_for_route(pathname).await.ok().flatten()
+            match help_repository_for_route(pathname.clone()).await {
+                Ok(repository) => repository,
+                Err(err) => {
+                    leptos::logging::error!(
+                        "help report: repository lookup for {pathname} failed: {err}"
+                    );
+                    None
+                }
+            }
         },
     );
+    // Read only when Copy page link is clicked, so it never runs during SSR.
+    let page_url = Signal::derive(|| document().url().unwrap_or_default());
+    let intro = match kind {
+        HelpReportKind::Bug | HelpReportKind::Feature => {
+            "File this on GitHub so maintainers can track it. If you have a GitHub account, open the form there."
+        }
+        HelpReportKind::Security => {
+            "Do not use public issues for security reports. Prefer the private advisory channel."
+        }
+    };
 
     Effect::new(move |_| {
         if !open.get() {
@@ -143,45 +163,43 @@ pub fn HelpReportDialog(
                                     if step.get() == 0 {
                                         match repo_resource.get() {
                                             None => view! {
-                                                <p data-testid="help-report-repo-loading">
-                                                    "Looking up where to file this…"
-                                                </p>
+                                                <Flex align=FlexAlign::Center gap=FlexGap::Small>
+                                                    <Spinner size=SpinnerSize::Tiny />
+                                                    <span data-testid="help-report-repo-loading">
+                                                        <Body1>"Looking up where to file this…"</Body1>
+                                                    </span>
+                                                </Flex>
                                             }
                                             .into_any(),
                                             Some(None) => view! {
-                                                <Flex vertical=true gap=FlexGap::Small>
-                                                    <p>
-                                                        {match kind {
-                                                            HelpReportKind::Bug | HelpReportKind::Feature => {
-                                                                "File this on GitHub so maintainers can track it. If you have a GitHub account, open the form there."
-                                                            }
-                                                            HelpReportKind::Security => {
-                                                                "Do not use public issues for security reports. Prefer the private advisory channel."
-                                                            }
-                                                        }}
-                                                    </p>
-                                                    <div data-testid="help-report-repo-missing">
-                                                        <MessageBar intent=MessageBarIntent::Error>
-                                                            "Reporting is not configured for this app (no repository on the app registration)."
-                                                        </MessageBar>
-                                                    </div>
-                                                </Flex>
+                                                <div data-testid="help-report-repo-missing">
+                                                    <MessageBar
+                                                        intent=MessageBarIntent::Warning
+                                                        layout=MessageBarLayout::Multiline
+                                                    >
+                                                        <MessageBarBody>
+                                                            "You can't file reports from this page yet. Copy the page link and send it to the team instead."
+                                                        </MessageBarBody>
+                                                        <MessageBarActions>
+                                                            <span data-testid="help-report-copy-link">
+                                                                <CopyButton
+                                                                    text=page_url
+                                                                    label="Copy page link"
+                                                                    copied_label="Link copied"
+                                                                />
+                                                            </span>
+                                                        </MessageBarActions>
+                                                    </MessageBar>
+                                                </div>
                                             }
                                             .into_any(),
                                             Some(Some(repo_url)) => {
                                                 let link = github_deep_link(kind, &repo_url);
+                                                let target = parse_github_owner_repo(&repo_url)
+                                                    .map(|(owner, repo)| format!("Reports from this page go to {owner}/{repo}."));
                                                 view! {
                                                     <Flex vertical=true gap=FlexGap::Small>
-                                                        <p>
-                                                            {match kind {
-                                                                HelpReportKind::Bug | HelpReportKind::Feature => {
-                                                                    "File this on GitHub so maintainers can track it. If you have a GitHub account, open the form there."
-                                                                }
-                                                                HelpReportKind::Security => {
-                                                                    "Do not use public issues for security reports. Prefer the private advisory channel."
-                                                                }
-                                                            }}
-                                                        </p>
+                                                        <Body1>{intro}</Body1>
                                                         {match link {
                                                             Some(href) => view! {
                                                                 <span data-testid="help-report-open-github">
@@ -189,7 +207,7 @@ pub fn HelpReportDialog(
                                                                         "Open GitHub"
                                                                     </Link>
                                                                 </span>
-                                                                <p>"No GitHub account? Continue here and we will file it for you."</p>
+                                                                <Body1>"No GitHub account? Continue here and we will file it for you."</Body1>
                                                             }.into_any(),
                                                             None => view! {
                                                                 <div data-testid="help-report-repo-invalid">
@@ -199,6 +217,11 @@ pub fn HelpReportDialog(
                                                                 </div>
                                                             }.into_any(),
                                                         }}
+                                                        {target.map(|text| view! {
+                                                            <span data-testid="help-report-repo-target">
+                                                                <Caption1>{text}</Caption1>
+                                                            </span>
+                                                        })}
                                                     </Flex>
                                                 }
                                                 .into_any()
