@@ -499,6 +499,37 @@ test.describe("pw-auth-gates", () => {
     await expect(page.getByTestId("harness-auth-dialog-signin")).toBeAttached();
   });
 
+  test("pw-session-expiry-reopens-signin-happy", async ({ page }) => {
+    await seedAuth(page, "authenticated_verified");
+    await page.goto("/gate/session-expiry?tab=a");
+    await waitForHydrated(page);
+    await expect(page.getByTestId("gate-session-expiry-content")).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(page.getByTestId("auth-dialog-root")).toHaveCount(0);
+    await page.getByTestId("gate-session-expire").click();
+    await expect(page.getByTestId("auth-dialog-root")).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.getByTestId("harness-auth-dialog-signin")).toBeAttached();
+    await expect(page).toHaveURL(/\/gate\/session-expiry\?tab=a$/);
+  });
+
+  test("pw-session-expiry-signout-no-dialog-sad", async ({ page }) => {
+    await seedAuth(page, "authenticated_verified");
+    await page.goto("/gate/session-expiry?tab=a");
+    await waitForHydrated(page);
+    await expect(page.getByTestId("gate-session-expiry-content")).toBeVisible({
+      timeout: 60_000,
+    });
+    await page.getByTestId("gate-session-sign-out").click();
+    await expect(page.getByText("Sign in required")).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.getByTestId("auth-dialog-root")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/gate\/session-expiry\?tab=a$/);
+  });
+
   test("pw-welcome-authenticated-happy", async ({ page }) => {
     // Fresh member: no recent pages, nothing featured, nothing pinned.
     await seedAuth(page, "authenticated_verified", {

@@ -20,7 +20,7 @@ use crate::gate_demos::E2eAuthProvider;
 use crate::harness_auth_menu::HarnessAuthMenu;
 use crate::pages::{
     AdaptiveSheetPage, AuthSignInPage, ComingSoonDemoPage, GateEmailPage, GatePermissionAllowPage,
-    GatePermissionPage, HelpFixtureDeferredPage, HomePage, NotFoundDemoPage, PermissionRequestPage,
+    GatePermissionPage, GateSessionExpiryPage, HelpFixtureDeferredPage, HomePage, NotFoundDemoPage, PermissionRequestPage,
     ScrollChromePage, UtilitiesOverridePage, WorkspaceSearchHitPage,
 };
 use uf_product::telemetry::{PageViewTracker, UfAppRouteEntry};
@@ -88,6 +88,7 @@ pub fn App() -> impl IntoView {
                             <Route path=path!("gate/email") view=GateEmailPage />
                             <Route path=path!("gate/permission") view=GatePermissionPage />
                             <Route path=path!("gate/permission-allow") view=GatePermissionAllowPage />
+                            <Route path=path!("gate/session-expiry") view=GateSessionExpiryPage />
                             <Route path=path!("help-fixture/deferred") view=HelpFixtureDeferredPage />
                             <UfAppsRoutes />
                             <UfWelcomeRoutes />
@@ -137,6 +138,7 @@ fn ChromeShell() -> impl IntoView {
                         <NavigationLink path="/gate/email" value="/gate/email" icon=icondata::AiMailOutlined test_id="nav-gate-email">"Email gate"</NavigationLink>
                         <NavigationLink path="/gate/permission" value="/gate/permission" icon=icondata::AiLockOutlined test_id="nav-gate-permission">"Permission gate"</NavigationLink>
                         <NavigationLink path="/gate/permission-allow" value="/gate/permission-allow" icon=icondata::AiSafetyCertificateOutlined test_id="nav-gate-permission-allow">"Permission allow"</NavigationLink>
+                        <NavigationLink path="/gate/session-expiry" value="/gate/session-expiry" icon=icondata::AiLogoutOutlined test_id="nav-gate-session-expiry">"Session expiry"</NavigationLink>
                     </NavigationBody>
                 </Navigation>
             </ShellLeftNav>

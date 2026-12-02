@@ -31,3 +31,5 @@ workspace_search.spec.ts › pw-workspace-search › pw-workspace-search-unauth-
 welcome_admin.spec.ts › welcome-admin › welcome-admin-toast-undo-happy
 welcome_admin.spec.ts › welcome-admin › welcome-admin-conflict-two-sessions-sad
 welcome_admin.spec.ts › welcome-admin › welcome-admin-phone-stacks-preview-happy
+product_ui.spec.ts › pw-auth-gates › pw-session-expiry-reopens-signin-happy
+product_ui.spec.ts › pw-auth-gates › pw-session-expiry-signout-no-dialog-sad

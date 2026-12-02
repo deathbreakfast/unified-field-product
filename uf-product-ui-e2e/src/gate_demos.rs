@@ -97,6 +97,39 @@ pub async fn e2e_get_auth_kind() -> Result<String, ServerFnError> {
     }
 }
 
+/// Sign the e2e session out on the server. Returns `Ok`: a deliberate sign-out.
+#[server(E2eSignOut)]
+pub async fn e2e_sign_out() -> Result<(), ServerFnError> {
+    #[cfg(feature = "ssr")]
+    {
+        use leptos_axum::extract;
+        use tower_sessions::Session;
+
+        let session: Session = extract().await?;
+        write_e2e_auth_kind(&session, E2eAuthKind::Anonymous)
+            .await
+            .map_err(|e| ServerFnError::new(e.to_string()))?;
+    }
+    Ok(())
+}
+
+/// Expire the e2e session mid-request: the session goes anonymous and the call
+/// returns [`uf_product::unauthenticated_error`].
+#[server(E2eExpireSession)]
+pub async fn e2e_expire_session() -> Result<(), ServerFnError> {
+    #[cfg(feature = "ssr")]
+    {
+        use leptos_axum::extract;
+        use tower_sessions::Session;
+
+        let session: Session = extract().await?;
+        write_e2e_auth_kind(&session, E2eAuthKind::Anonymous)
+            .await
+            .map_err(|e| ServerFnError::new(e.to_string()))?;
+    }
+    Err(uf_product::unauthenticated_error())
+}
+
 /// Resolve e2e session → [`AuthContext`] under Suspense so SSR and hydrate agree.
 ///
 /// Providing auth only via an `Effect` left SSR at the anonymous default, so
@@ -121,7 +154,26 @@ pub fn E2eAuthProvider(children: ChildrenFn) -> impl IntoView {
                     .get()
                     .map(|raw| E2eAuthKind::parse(&raw))
                     .unwrap_or(E2eAuthKind::Anonymous);
-                let _auth = provide_auth_context(kind.to_session());
+                let auth = provide_auth_context(kind.to_session());
+                // The harness has no lepton `get_session`, so refetch the e2e session
+                // whenever `reload_token` moves (a reported expiry or a trigger_refresh).
+                // Token 0 is the initial load, which the bootstrap already applied.
+                let reload_token = auth.reload_token();
+                let session = auth.session();
+                let refreshed = Resource::new(
+                    move || reload_token.get(),
+                    |token| async move {
+                        if token == 0 {
+                            return None;
+                        }
+                        e2e_get_auth_kind().await.ok()
+                    },
+                );
+                Effect::new(move |_| {
+                    if let Some(Some(raw)) = refreshed.get() {
+                        session.set(E2eAuthKind::parse(&raw).to_session());
+                    }
+                });
                 let _auth_dialog = provide_auth_dialog_controller();
                 // RequireAuthenticated reopens sign-in when a server fn reports an expired session.
                 let _session_expiry = uf_product::provide_session_expiry();
