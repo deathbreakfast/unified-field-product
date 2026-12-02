@@ -85,6 +85,7 @@ fn owner_view() -> AccessView {
         roles: Role::STANDARD.to_vec(),
         viewer_role: Some(Role::Owner),
         can_maintain: true,
+        pending_request: None,
     }
 }
 
@@ -938,6 +939,49 @@ fn denied_state_after_request_shows_sent_time() {
     assert!(html.contains("Request sent"));
     assert!(html.contains("Sent at 14:02 UTC to Chronon admins"));
     assert!(!html.contains("access-denied-request"), "no second request");
+}
+
+#[test]
+fn denied_info_carries_the_pending_request() {
+    let receipt = AccessRequestReceipt {
+        id: RequestId("req-9".to_string()),
+        sent_at: 1_795_442_529,
+    };
+    let view = AccessView {
+        pending_request: Some(receipt.clone()),
+        ..reader_view()
+    };
+    let info = DeniedInfo::from_load(&Ok(AccessLoad::Ready(view)));
+    assert_eq!(info.pending, Some(receipt));
+    let none = DeniedInfo::from_load(&Ok(AccessLoad::Ready(reader_view())));
+    assert_eq!(none.pending, None);
+}
+
+#[test]
+fn denied_state_from_pending_request_shows_sent_and_no_button() {
+    let r = job();
+    let receipt = AccessRequestReceipt {
+        id: RequestId("req-9".to_string()),
+        sent_at: 1_795_442_529,
+    };
+    let view = AccessView {
+        pending_request: Some(receipt),
+        ..owner_view()
+    };
+    let info = DeniedInfo::from_load(&Ok(AccessLoad::Ready(view)));
+    let pending = info.pending.clone();
+    let html =
+        render(move || denied_view(&r, "View", None, &info, pending, Callback::new(|()| {})));
+    assert!(html.contains("Request sent"));
+    assert!(!html.contains("access-denied-request"), "no second request");
+}
+
+#[test]
+fn access_view_json_without_pending_request_reads_as_none() {
+    let mut json = serde_json::to_value(reader_view()).unwrap();
+    json.as_object_mut().unwrap().remove("pending_request");
+    let view: AccessView = serde_json::from_value(json).unwrap();
+    assert_eq!(view.pending_request, None);
 }
 
 #[test]

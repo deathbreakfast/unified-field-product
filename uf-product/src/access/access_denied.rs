@@ -18,6 +18,8 @@ pub struct DeniedInfo {
     pub roles: Vec<Role>,
     /// True when the host wired no backend, so nobody can grant anything.
     pub unwired: bool,
+    /// The reader's open request for the resource, if one is already waiting.
+    pub pending: Option<AccessRequestReceipt>,
 }
 
 impl DeniedInfo {
@@ -29,6 +31,7 @@ impl DeniedInfo {
                 owners: view.owner_names(),
                 roles: view.roles.clone(),
                 unwired: false,
+                pending: view.pending_request.clone(),
             },
             Ok(AccessLoad::Unwired) => Self {
                 unwired: true,
@@ -179,8 +182,10 @@ pub fn AccessDenied(
     let render = move |info: DeniedInfo| {
         resource.with_value(|r| {
             action.with_value(|a| {
-                purpose
-                    .with_value(|p| denied_view(r, a, p.as_deref(), &info, sent.get(), on_request))
+                purpose.with_value(|p| {
+                    let sent = sent.get().or_else(|| info.pending.clone());
+                    denied_view(r, a, p.as_deref(), &info, sent, on_request)
+                })
             })
         })
     };

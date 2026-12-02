@@ -534,8 +534,8 @@ pub use permissions::AppPermissionManifest;
 pub use permissions::AppPermissionManifestProvider;
 pub use permissions::PermissionDomainSpec;
 pub use permissions::PermissionEnum;
-pub use permissions::{PermissionRequestDialog, PermissionRequestPort, RequestSentNotice};
 pub use permissions::PermissionSpec;
+pub use permissions::{PermissionRequestDialog, PermissionRequestPort, RequestSentNotice};
 
 #[cfg(feature = "ssr")]
 pub use quark::inventory;
