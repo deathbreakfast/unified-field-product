@@ -106,7 +106,7 @@ pub fn Greeting(
                         appearance=SearchBoxAppearance::with_placeholder("Search apps and records")
                     />
                 </span>
-                <span id="welcome-featured-view-all">
+                <span id="welcome-search-row">
                     <Button
                         appearance=ButtonAppearance::Secondary
                         icon=icondata::AiAppstoreOutlined

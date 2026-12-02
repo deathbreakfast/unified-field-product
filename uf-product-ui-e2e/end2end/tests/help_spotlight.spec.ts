@@ -15,6 +15,21 @@ async function openHelpMenu(page: import("@playwright/test").Page) {
   await expect(page.getByTestId("help-menu-panel")).toBeVisible();
 }
 
+/** Click Next until the step with this body testid shows. */
+async function advanceToStep(page: import("@playwright/test").Page, testid: string) {
+  const footer = page.locator('[data-testid="spotlight-footer"]:visible');
+  const target = page.getByTestId(testid);
+  await expect(footer).toBeVisible({ timeout: 60_000 });
+  for (let i = 0; i < 10; i++) {
+    if (await target.isVisible()) {
+      return;
+    }
+    await footer.getByTestId("spotlight-tour-next").click({ force: true });
+    await page.waitForTimeout(300);
+  }
+  await expect(target).toBeVisible({ timeout: 10_000 });
+}
+
 async function completeVisibleTour(page: import("@playwright/test").Page) {
   const footer = page.locator('[data-testid="spotlight-footer"]:visible');
   const next = footer.getByTestId("spotlight-tour-next");
@@ -80,7 +95,7 @@ test.describe("help-spotlight", () => {
     await seedAuth(page, "authenticated_verified", { help_tour: true, featured: ["apps"] });
     await page.goto("/welcome", { waitUntil: "domcontentloaded" });
     await waitForHydrated(page);
-    await expect(page.getByTestId("help-step-welcome-featured")).toBeVisible({ timeout: 60_000 });
+    await advanceToStep(page, "help-step-welcome-featured");
     await completeVisibleTour(page);
 
     await page.goto("/apps", { waitUntil: "domcontentloaded" });
@@ -194,8 +209,86 @@ test.describe("help-spotlight", () => {
     await seedAuth(page, "authenticated_verified", { help_tour: true, featured: ["apps"] });
     await page.goto("/welcome", { waitUntil: "domcontentloaded" });
     await waitForHydrated(page);
-    await expect(page.getByTestId("help-step-welcome-featured")).toBeVisible({ timeout: 60_000 });
+    await advanceToStep(page, "help-step-welcome-featured");
     await expect(page.locator("#welcome-featured-card")).toBeVisible();
+  });
+});
+
+test.describe("help-spotlight-welcome-notifications", () => {
+  test("help-spotlight-welcome-first-visit-steps", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await seedAuth(page, "authenticated_verified", { help_tour: true, featured: ["apps"] });
+    await page.goto("/welcome", { waitUntil: "domcontentloaded" });
+    await waitForHydrated(page);
+    const visits = await walkTour(
+      page,
+      [
+        { testid: "help-step-welcome-start-here", anchor: "welcome-start-here-card" },
+        { testid: "help-step-welcome-search", anchor: "welcome-search-row" },
+        { testid: "help-step-welcome-pinned", anchor: "welcome-pinned-card" },
+        { testid: "help-step-welcome-featured", anchor: "welcome-featured-card" },
+        { testid: "help-step-welcome-popular", anchor: "welcome-popular-apps-card" },
+      ],
+      ["help-step-welcome-waiting", "help-step-welcome-recent"],
+    );
+    expect(seenKeys(visits, "/welcome")).toEqual([
+      "welcome-featured",
+      "welcome-pinned",
+      "welcome-popular",
+      "welcome-search",
+      "welcome-start-here",
+    ]);
+  });
+
+  test("help-spotlight-welcome-returning-steps", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await seedAuth(page, "authenticated_verified", {
+      help_tour: true,
+      featured: ["apps"],
+      pinned: ["apps"],
+      recent_pages: [{ app_id: "apps", title: "Apps", route: "/apps" }],
+    });
+    await page.goto("/welcome", { waitUntil: "domcontentloaded" });
+    await waitForHydrated(page);
+    await walkTour(
+      page,
+      [
+        { testid: "help-step-welcome-search", anchor: "welcome-search-row" },
+        { testid: "help-step-welcome-waiting", anchor: "welcome-waiting-card" },
+        { testid: "help-step-welcome-recent", anchor: "welcome-recent-apps-card" },
+        { testid: "help-step-welcome-pinned", anchor: "welcome-pinned-card" },
+        { testid: "help-step-welcome-featured", anchor: "welcome-featured-card" },
+        { testid: "help-step-welcome-popular", anchor: "welcome-popular-apps-card" },
+      ],
+      ["help-step-welcome-start-here"],
+    );
+  });
+
+  test("help-spotlight-notifications-inbox-steps", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await seedAuth(page, "authenticated_verified", {
+      help_tour: true,
+      notifications: [{ kind: "welcome.e2e_assigned", title: "Ada Mensah assigned you a task" }],
+    });
+    await page.goto("/notifications", { waitUntil: "domcontentloaded" });
+    await waitForHydrated(page);
+    await advanceToStep(page, "help-step-notifications-tabs");
+    await expect(page.locator("#notifications-inbox-tabs")).toBeVisible();
+    await advanceToStep(page, "help-step-notifications-row-menu");
+    await expect(page.locator("#notifications-inbox-list")).toBeVisible();
+    await advanceToStep(page, "help-step-notifications-preferences");
+    await expect(page.locator("#notifications-preferences-button")).toBeVisible();
+  });
+
+  test("help-spotlight-notification-preferences-steps", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await seedAuth(page, "authenticated_verified", { help_tour: true });
+    await page.goto("/notifications/preferences", { waitUntil: "domcontentloaded" });
+    await waitForHydrated(page);
+    await advanceToStep(page, "help-step-notification-prefs-kinds");
+    await expect(page.locator("#notification-prefs-kinds")).toBeVisible();
+    await advanceToStep(page, "help-step-notification-prefs-delivery");
+    await expect(page.locator("#notification-prefs-delivery")).toBeVisible();
   });
 });
 
@@ -213,7 +306,7 @@ test.describe("help-tour-finish", () => {
     await seedAuth(page, "authenticated_verified", { help_tour: true, featured: ["apps"] });
     await page.goto("/welcome", { waitUntil: "domcontentloaded" });
     await waitForHydrated(page);
-    await expect(page.getByTestId("help-step-welcome-featured")).toBeVisible({ timeout: 60_000 });
+    await advanceToStep(page, "help-step-welcome-featured");
     await completeVisibleTour(page);
     await expect.poll(() => statuses.length, { timeout: 15_000 }).toBeGreaterThan(0);
     expect(statuses.every((s) => s === 200)).toBe(true);

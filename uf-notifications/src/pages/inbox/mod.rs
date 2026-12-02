@@ -164,6 +164,7 @@ pub fn NotificationsInboxPage() -> impl IntoView {
                             <Button
                                 appearance=ButtonAppearance::Secondary
                                 icon=icondata::AiSettingOutlined
+                                attr:id="notifications-preferences-button"
                                 on_click=Callback::new(move |_| {
                                     prefs_navigate(PREFERENCES_PATH, NavigateOptions::default());
                                 })
@@ -173,7 +174,7 @@ pub fn NotificationsInboxPage() -> impl IntoView {
                         </Flex>
                     </Flex>
 
-                    <TabList selected_value=tab attr:data-testid="notifications-inbox-tabs">
+                    <TabList selected_value=tab attr:id="notifications-inbox-tabs" attr:data-testid="notifications-inbox-tabs">
                         <Tab value=InboxTab::All.value()>
                             {move || tab_label("All", count_of(|c| c.all))}
                         </Tab>

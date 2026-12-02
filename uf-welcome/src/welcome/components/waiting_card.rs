@@ -38,6 +38,7 @@ pub fn WaitingCard() -> impl IntoView {
         <WelcomeCard
             title="Waiting on you".to_string()
             description="Mentions, assignments and approvals you haven't opened".to_string()
+            id="welcome-waiting-card"
             test_id="welcome-waiting"
             footer=move || view! {
                 <Link href=INBOX_PATH.to_string() inline=true attr:data-testid="welcome-waiting-inbox">

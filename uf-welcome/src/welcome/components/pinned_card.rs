@@ -53,6 +53,7 @@ pub fn PinnedCard() -> impl IntoView {
         <WelcomeCard
             title="Pinned".to_string()
             description="Only you see these".to_string()
+            id="welcome-pinned-card"
             test_id="welcome-pinned"
             footer=move || view! {
                 <Button

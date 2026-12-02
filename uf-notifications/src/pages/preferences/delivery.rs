@@ -221,7 +221,7 @@ pub fn DeliveryCard() -> impl IntoView {
     };
 
     view! {
-        <div data-testid="notification-prefs-delivery">
+        <div id="notification-prefs-delivery" data-testid="notification-prefs-delivery">
         <Card>
             <CardHeader>
                 <Subtitle2>"When we send"</Subtitle2>

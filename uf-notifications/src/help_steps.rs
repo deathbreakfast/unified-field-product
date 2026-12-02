@@ -24,20 +24,56 @@ pub fn NotificationsBellHelp() -> impl IntoView {
     }
 }
 
-/// Help step: inbox page.
+/// Help step: inbox tabs.
 #[help_spotlight_step(
     route = "/notifications",
-    feature_highlight = "notifications-inbox",
-    title = "Inbox",
-    spotlight = "notifications-inbox-page",
-    position = "top",
+    feature_highlight = "notifications-tabs",
+    title = "Tabs",
+    spotlight = "notifications-inbox-tabs",
+    position = "bottom",
     order = 20
 )]
 #[component]
-pub fn NotificationsInboxHelp() -> impl IntoView {
+pub fn NotificationsTabsHelp() -> impl IntoView {
     view! {
-        <p data-testid="help-step-notifications-inbox">
-            "Open Inbox to search, filter, and mark notifications read."
+        <p data-testid="help-step-notifications-tabs">
+            "Waiting on you shows only what asks for you, such as mentions and approvals."
+        </p>
+    }
+}
+
+/// Help step: row menu.
+#[help_spotlight_step(
+    route = "/notifications",
+    feature_highlight = "notifications-row-menu",
+    title = "Change how I get it",
+    spotlight = "notifications-inbox-list",
+    position = "top",
+    order = 25
+)]
+#[component]
+pub fn NotificationsRowMenuHelp() -> impl IntoView {
+    view! {
+        <p data-testid="help-step-notifications-row-menu">
+            "On any row, open the ⋯ menu and pick Change how I get … to adjust that kind of notification."
+        </p>
+    }
+}
+
+/// Help step: Preferences button.
+#[help_spotlight_step(
+    route = "/notifications",
+    feature_highlight = "notifications-preferences",
+    title = "Preferences",
+    spotlight = "notifications-preferences-button",
+    position = "bottom",
+    order = 28
+)]
+#[component]
+pub fn NotificationsPreferencesHelp() -> impl IntoView {
+    view! {
+        <p data-testid="help-step-notifications-preferences">
+            "Choose which notifications reach you, and where."
         </p>
     }
 }
@@ -56,6 +92,42 @@ pub fn NotificationsNavHelp() -> impl IntoView {
     view! {
         <p data-testid="help-step-notifications-nav">
             "Use Inbox in the left nav to return to this page."
+        </p>
+    }
+}
+
+/// Help step: What you get.
+#[help_spotlight_step(
+    route = "/notifications/preferences",
+    feature_highlight = "notification-prefs-kinds",
+    title = "What you get",
+    spotlight = "notification-prefs-kinds",
+    position = "top",
+    order = 10
+)]
+#[component]
+pub fn NotificationPrefsKindsHelp() -> impl IntoView {
+    view! {
+        <p data-testid="help-step-notification-prefs-kinds">
+            "Switch a kind on or off per channel. Each switch saves as you go."
+        </p>
+    }
+}
+
+/// Help step: When we send.
+#[help_spotlight_step(
+    route = "/notifications/preferences",
+    feature_highlight = "notification-prefs-delivery",
+    title = "When we send",
+    spotlight = "notification-prefs-delivery",
+    position = "top",
+    order = 20
+)]
+#[component]
+pub fn NotificationPrefsDeliveryHelp() -> impl IntoView {
+    view! {
+        <p data-testid="help-step-notification-prefs-delivery">
+            "Set how often the digest arrives and the quiet hours when we hold back messages."
         </p>
     }
 }

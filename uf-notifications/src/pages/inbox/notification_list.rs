@@ -193,7 +193,7 @@ pub fn NotificationList(
             node_ref=scroll_el
             style="display: block; max-height: 70vh; width: 100%; box-sizing: border-box;"
         >
-            <Flex vertical=true gap=SpacingSize::Size160.flex_gap() full_width=true>
+            <Flex vertical=true gap=SpacingSize::Size160.flex_gap() full_width=true attr:id="notifications-inbox-list">
                 {status}
                 <For
                     each=move || groups.with(|gs| gs.iter().map(|(g, _)| *g).collect::<Vec<_>>())

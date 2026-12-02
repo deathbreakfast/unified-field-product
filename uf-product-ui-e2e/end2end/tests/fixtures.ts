@@ -114,20 +114,38 @@ export async function seedAuth(
           },
           {
             route: "/welcome",
-            feature_highlight: "welcome-featured",
-            spotlight: "welcome-featured-card",
+            feature_highlight: "welcome-start-here",
+            spotlight: "welcome-start-here-card",
             replay: false,
           },
           {
             route: "/welcome",
-            feature_highlight: "welcome-featured-view-all",
-            spotlight: "welcome-featured-view-all",
+            feature_highlight: "welcome-search",
+            spotlight: "welcome-search-row",
+            replay: false,
+          },
+          {
+            route: "/welcome",
+            feature_highlight: "welcome-waiting",
+            spotlight: "welcome-waiting-card",
             replay: false,
           },
           {
             route: "/welcome",
             feature_highlight: "welcome-recent",
             spotlight: "welcome-recent-apps-card",
+            replay: false,
+          },
+          {
+            route: "/welcome",
+            feature_highlight: "welcome-pinned",
+            spotlight: "welcome-pinned-card",
+            replay: false,
+          },
+          {
+            route: "/welcome",
+            feature_highlight: "welcome-featured",
+            spotlight: "welcome-featured-card",
             replay: false,
           },
           {
@@ -150,14 +168,38 @@ export async function seedAuth(
           },
           {
             route: "/notifications",
-            feature_highlight: "notifications-inbox",
-            spotlight: "notifications-inbox-page",
+            feature_highlight: "notifications-tabs",
+            spotlight: "notifications-inbox-tabs",
+            replay: false,
+          },
+          {
+            route: "/notifications",
+            feature_highlight: "notifications-row-menu",
+            spotlight: "notifications-inbox-list",
+            replay: false,
+          },
+          {
+            route: "/notifications",
+            feature_highlight: "notifications-preferences",
+            spotlight: "notifications-preferences-button",
             replay: false,
           },
           {
             route: "/notifications",
             feature_highlight: "notifications-nav",
             spotlight: "nav-notifications-inbox",
+            replay: false,
+          },
+          {
+            route: "/notifications/preferences",
+            feature_highlight: "notification-prefs-kinds",
+            spotlight: "notification-prefs-kinds",
+            replay: false,
+          },
+          {
+            route: "/notifications/preferences",
+            feature_highlight: "notification-prefs-delivery",
+            spotlight: "notification-prefs-delivery",
             replay: false,
           },
           {
