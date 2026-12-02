@@ -85,5 +85,5 @@ pub use referer::{
     sanitize_referer_path,
 };
 #[cfg(feature = "ssr")]
-pub use registration::{get_all_app_route_paths, AppRegistration, AppRegistry};
+pub use registration::{get_all_app_route_paths, AppKind, AppRegistration, AppRegistry};
 pub use require_authenticated::{authenticated_route_condition, RequireAuthenticated};

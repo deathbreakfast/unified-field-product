@@ -246,6 +246,9 @@
 //! fn _registration(_: AppRegistration) {}
 //! ```
 //!
+//! An optional `kind: ::uf_product::routes::AppKind::Service` (or `Worker`) field marks apps
+//! that are not web apps; the default is `WebApp`.
+//!
 //! Inventory smoke: `cargo run -p uf-product --example uf_app_registration --features ssr`
 //! lists `/counter` among discovered route paths.
 //!
@@ -542,6 +545,8 @@ pub use permissions::PermissionSpec;
 #[cfg(feature = "ssr")]
 pub use quark::inventory;
 pub use routes::AppNavItem;
+#[cfg(feature = "ssr")]
+pub use routes::AppKind;
 #[cfg(feature = "ssr")]
 pub use routes::AppRegistration;
 #[cfg(feature = "ssr")]
