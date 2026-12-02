@@ -85,6 +85,7 @@ fn owner_view() -> AccessView {
         roles: Role::STANDARD.to_vec(),
         viewer_role: Some(Role::Owner),
         can_maintain: true,
+        pending_request: None,
     }
 }
 
@@ -976,4 +977,71 @@ fn denied_button_stays_visible_with_ask_link() {
     });
     assert!(sent.contains("denied-action-sent"));
     assert!(!sent.contains("Ask for Run access"));
+}
+
+fn pending_receipt() -> AccessRequestReceipt {
+    AccessRequestReceipt {
+        id: RequestId("req-1".into()),
+        sent_at: 1_795_442_529,
+    }
+}
+
+fn view_with_pending(pending: Option<AccessRequestReceipt>) -> AccessView {
+    AccessView {
+        pending_request: pending,
+        ..reader_view()
+    }
+}
+
+#[test]
+fn denied_info_carries_pending_request() {
+    let info = DeniedInfo::from_load(&Ok(AccessLoad::Ready(view_with_pending(Some(
+        pending_receipt(),
+    )))));
+    assert_eq!(info.pending, Some(pending_receipt()));
+    let none = DeniedInfo::from_load(&Ok(AccessLoad::Ready(view_with_pending(None))));
+    assert_eq!(none.pending, None);
+}
+
+#[test]
+fn denied_state_reload_shows_pending_request() {
+    let r = job();
+    let info = DeniedInfo::from_load(&Ok(AccessLoad::Ready(view_with_pending(Some(
+        pending_receipt(),
+    )))));
+    let html = render(move || denied_view(&r, "View", None, &info, None, Callback::new(|()| {})));
+    assert!(html.contains("Request sent"));
+    assert!(!html.contains("access-denied-request"), "no second request");
+}
+
+#[test]
+fn denied_state_without_pending_offers_request() {
+    let r = job();
+    let info = DeniedInfo::from_load(&Ok(AccessLoad::Ready(view_with_pending(None))));
+    let html = render(move || denied_view(&r, "View", None, &info, None, Callback::new(|()| {})));
+    assert!(html.contains("access-denied-request"));
+}
+
+#[test]
+fn local_receipt_wins_over_pending_request() {
+    let r = job();
+    let info = DeniedInfo::from_load(&Ok(AccessLoad::Ready(view_with_pending(Some(
+        pending_receipt(),
+    )))));
+    let local = AccessRequestReceipt {
+        id: RequestId("req-2".into()),
+        sent_at: 1_795_442_529 + 3600,
+    };
+    let html =
+        render(move || denied_view(&r, "View", None, &info, Some(local), Callback::new(|()| {})));
+    assert!(html.contains("Sent at 15:02 UTC"));
+}
+
+#[test]
+fn access_view_without_pending_field_deserializes() {
+    let mut v = serde_json::to_value(view_with_pending(Some(pending_receipt()))).unwrap();
+    assert_eq!(v["pending_request"]["id"], "req-1");
+    v.as_object_mut().unwrap().remove("pending_request");
+    let back: AccessView = serde_json::from_value(v).unwrap();
+    assert_eq!(back.pending_request, None);
 }

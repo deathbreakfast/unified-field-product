@@ -340,6 +340,10 @@ pub struct AccessView {
     pub viewer_role: Option<Role>,
     /// Whether the reader may change who has access.
     pub can_maintain: bool,
+    /// The reader's open access request on this resource, if any, so "Request sent" survives
+    /// a reload. Backends that don't track requests leave it `None`.
+    #[serde(default)]
+    pub pending_request: Option<AccessRequestReceipt>,
 }
 
 impl AccessView {
