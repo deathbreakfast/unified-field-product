@@ -508,11 +508,18 @@ test.describe("pw-auth-gates", () => {
     });
     await expect(page.getByTestId("auth-dialog-root")).toHaveCount(0);
     await page.getByTestId("gate-session-expire").click();
-    await expect(page.getByTestId("auth-dialog-root")).toBeVisible({
+    // The expiry reaches the page as a server fn error; log what the page shows.
+    page.on("console", (m) => console.log("browser:", m.type(), m.text()));
+    await expect(
+      page.getByTestId("auth-dialog-root"),
+      "sign-in dialog opens after the reported expiry",
+    ).toBeVisible({
       timeout: 30_000,
     });
     await expect(page.getByTestId("harness-auth-dialog-signin")).toBeAttached();
-    await expect(page).toHaveURL(/\/gate\/session-expiry\?tab=a$/);
+    await expect(page, "URL keeps path and query").toHaveURL(
+      /\/gate\/session-expiry\?tab=a$/,
+    );
   });
 
   test("pw-session-expiry-signout-no-dialog-sad", async ({ page }) => {
