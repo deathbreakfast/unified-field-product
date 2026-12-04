@@ -30,3 +30,11 @@ welcome.spec.ts › welcome › welcome-one-card-fails-others-render-sad
 welcome.spec.ts › welcome › welcome-keeps-clear-history-happy
 welcome.spec.ts › welcome › welcome-phone-returning-order-happy
 welcome.spec.ts › welcome › welcome-phone-first-visit-order-happy
+permission_request.spec.ts › PermissionRequestDialog › shows the group, who decides, and sends for yourself
+permission_request.spec.ts › PermissionRequestDialog › the reason is optional by default
+permission_request.spec.ts › PermissionRequestDialog › a required reason blocks an empty send
+permission_request.spec.ts › PermissionRequestDialog › Request for sends on behalf of the chosen service user
+permission_request.spec.ts › PermissionRequestDialog › for= preselects an owned service user
+permission_request.spec.ts › PermissionRequestDialog › for= naming someone else's handle warns and falls back to yourself
+permission_request.spec.ts › PermissionRequestDialog › a failed send keeps the dialog and the reason, and a retry goes through
+permission_request.spec.ts › PermissionRequestDialog › Cancel closes without sending

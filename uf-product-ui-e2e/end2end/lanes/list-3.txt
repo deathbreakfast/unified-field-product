@@ -31,3 +31,10 @@ workspace_search.spec.ts › pw-workspace-search › pw-workspace-search-unauth-
 welcome_admin.spec.ts › welcome-admin › welcome-admin-toast-undo-happy
 welcome_admin.spec.ts › welcome-admin › welcome-admin-conflict-two-sessions-sad
 welcome_admin.spec.ts › welcome-admin › welcome-admin-phone-stacks-preview-happy
+notification_preferences.spec.ts › pw-notification-prefs › pw-notification-prefs-email-saves-and-survives-reload-happy
+notification_preferences.spec.ts › pw-notification-prefs › pw-notification-prefs-save-failure-restores-switch-sad
+notification_preferences.spec.ts › pw-notification-prefs › pw-notification-prefs-unverified-email-verify-first-sad
+notification_preferences.spec.ts › pw-notification-prefs › pw-notification-prefs-add-phone-enables-text-happy
+notification_preferences.spec.ts › pw-notification-prefs › pw-notification-prefs-digest-and-quiet-hours-save-happy
+notification_preferences.spec.ts › pw-notification-prefs › pw-notification-prefs-keeps-dialog-happy
+notification_preferences.spec.ts › pw-notification-prefs › pw-notification-prefs-phone-one-column-happy

@@ -434,10 +434,38 @@ test.describe("help-report", () => {
       "help-menu-report-bug",
       "help-report-dialog-bug",
     );
-    await expect(dialog.getByTestId("help-report-repo-missing")).toBeVisible({
-      timeout: 30_000,
-    });
+    const missing = dialog.getByTestId("help-report-repo-missing");
+    await expect(missing).toBeVisible({ timeout: 30_000 });
+    await expect(missing).toContainText("You can't file reports from this page yet.");
+    await expect(missing).not.toContainText("app registration");
+    await expect(
+      missing.getByTestId("help-report-copy-link").getByRole("button", { name: /copy page link/i }),
+    ).toBeVisible();
     await expect(dialog.getByTestId("help-report-open-github")).toHaveCount(0);
     await expect(dialog.getByTestId("help-report-no-account")).toBeDisabled();
+  });
+
+  test("help-report-shell-page-host-repository-happy", async ({ page }) => {
+    await seedAuth(page, "authenticated_verified");
+    // `/` is a shell page no registered app owns, so reports go to the host's repo.
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await waitForHydrated(page);
+
+    const dialog = await openReportDialog(
+      page,
+      "help-menu-report-bug",
+      "help-report-dialog-bug",
+    );
+    const openGithub = dialog.getByTestId("help-report-open-github").getByRole("link");
+    await expect(openGithub).toBeVisible({ timeout: 30_000 });
+    await expect(openGithub).toHaveAttribute(
+      "href",
+      /github\.com\/unified-field-dev\/unified-field-product\/issues\/new/,
+    );
+    await expect(dialog.getByTestId("help-report-repo-target")).toHaveText(
+      "Reports from this page go to unified-field-dev/unified-field-product.",
+    );
+    await expect(dialog.getByTestId("help-report-repo-missing")).toHaveCount(0);
+    await expect(dialog.getByTestId("help-report-no-account")).toBeEnabled();
   });
 });

@@ -340,9 +340,21 @@ pub struct AccessView {
     pub viewer_role: Option<Role>,
     /// Whether the reader may change who has access.
     pub can_maintain: bool,
+    /// The reader's own open access request, if they sent one. The denied views show it as
+    /// "Request sent" after a reload instead of offering a second request.
+    pub pending_request: Option<PendingRequest>,
 }
 
 impl AccessView {
+    /// The reader's open request as a receipt, for the views that show "Request sent".
+    #[must_use]
+    pub fn pending_receipt(&self) -> Option<AccessRequestReceipt> {
+        self.pending_request.as_ref().map(|p| AccessRequestReceipt {
+            id: p.id.clone(),
+            sent_at: p.sent_at,
+        })
+    }
+
     /// Names of the rows that own the resource, who review access requests.
     #[must_use]
     pub fn owner_names(&self) -> Vec<String> {
@@ -390,6 +402,17 @@ pub struct RequestId(pub String);
 pub struct AccessRequestReceipt {
     /// The request's id.
     pub id: RequestId,
+    /// When it was sent, in unix seconds.
+    pub sent_at: i64,
+}
+
+/// An access request the reader sent that nobody has answered yet.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PendingRequest {
+    /// The request's id.
+    pub id: RequestId,
+    /// The role the reader asked for.
+    pub role: Role,
     /// When it was sent, in unix seconds.
     pub sent_at: i64,
 }

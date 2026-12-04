@@ -516,6 +516,8 @@ pub mod floating_actions;
 pub mod nav;
 pub mod paths;
 pub mod permissions;
+#[cfg(any(feature = "ssr", feature = "hydrate"))]
+pub mod picker_listing;
 pub mod routes;
 pub mod search_sources;
 pub mod services;
@@ -534,6 +536,7 @@ pub use permissions::AppPermissionManifest;
 pub use permissions::AppPermissionManifestProvider;
 pub use permissions::PermissionDomainSpec;
 pub use permissions::PermissionEnum;
+pub use permissions::{PermissionRequestDialog, PermissionRequestPort, RequestSentNotice};
 pub use permissions::PermissionSpec;
 
 #[cfg(feature = "ssr")]

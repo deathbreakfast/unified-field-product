@@ -15,7 +15,8 @@ use tower_sessions::{MemoryStore, SessionManagerLayer};
 use uf_product_ui_e2e::seed::seed_data;
 use uf_product_ui_e2e::{
     build_photon, e2e_higgs_config, e2e_router, e2e_spectra, init_e2e_valence,
-    inject_e2e_session_snapshot, shell, App, AppState, E2ePhotonAuth,
+    inject_e2e_session_snapshot, last_phone_code, register_e2e_contacts, shell, App, AppState,
+    E2ePhotonAuth,
 };
 
 #[tokio::main(flavor = "current_thread")]
@@ -29,6 +30,7 @@ async fn main() -> anyhow::Result<()> {
 async fn serve() -> anyhow::Result<()> {
     // App() / route listing may touch Valence; init before generate_route_list.
     let _ = init_e2e_valence().await;
+    register_e2e_contacts();
     let _ = e2e_spectra();
     let photon = build_photon()?;
 
@@ -61,6 +63,7 @@ async fn serve() -> anyhow::Result<()> {
     let app = Router::new()
         .route("/health", get(|| async { axum::http::StatusCode::OK }))
         .route("/api/test/seed-data", post(seed_data))
+        .route("/api/test/last-phone-code", get(last_phone_code))
         .nest_service("/pkg", ServeDir::new(pkg_dir))
         .nest_service("/fonts", ServeDir::new(fonts_dir))
         .leptos_routes_with_context(

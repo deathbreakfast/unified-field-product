@@ -58,6 +58,8 @@ export async function seedAuth(
     pinned?: string[];
     /** Welcome card whose load fails this session ("recent"). */
     welcome_fail?: string;
+    /** Delete both users' notification switches, settings and phone first. */
+    reset_notification_prefs?: boolean;
   },
 ) {
   const helpTour = opts?.help_tour ?? false;
@@ -203,6 +205,7 @@ export async function seedAuth(
       recent_pages: opts?.recent_pages ?? [],
       pinned: opts?.pinned ?? [],
       welcome_fail: opts?.welcome_fail ?? null,
+      reset_notification_prefs: opts?.reset_notification_prefs ?? false,
     },
   });
   if (!res.ok()) {

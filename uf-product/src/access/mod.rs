@@ -107,7 +107,7 @@ mod access_card;
 mod access_denied;
 mod add_access_dialog;
 mod backend;
-mod parts;
+pub(crate) mod parts;
 mod principal_picker;
 mod remove_access_dialog;
 mod request_access_dialog;
@@ -124,8 +124,8 @@ pub use access_denied::{
 pub use add_access_dialog::{default_role, AddAccessDialog};
 pub use backend::{
     is_last_owner, owned_resource_ids, AccessEntry, AccessError, AccessLoad, AccessRequestReceipt,
-    AccessView, PrincipalKind, PrincipalRef, PrincipalResults, RequestId, ResourceRef, Role,
-    DENIED_PREFIX, LAST_OWNER_PREFIX, UNWIRED_PREFIX,
+    AccessView, PendingRequest, PrincipalKind, PrincipalRef, PrincipalResults, RequestId,
+    ResourceRef, Role, DENIED_PREFIX, LAST_OWNER_PREFIX, UNWIRED_PREFIX,
 };
 #[cfg(feature = "ssr")]
 pub use backend::{

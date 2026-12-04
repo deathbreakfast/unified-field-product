@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use leptos::prelude::*;
 
 use super::access_card::{card_body, CardActions};
-use super::access_denied::{denied_action_view, denied_view};
+use super::access_denied::{denied_action_view, denied_view, sent_for};
 use super::add_access_dialog::add_access_fields;
 use super::backend::{require_with, UnwiredBackend};
 use super::remove_access_dialog::remove_access_body;
@@ -85,6 +85,7 @@ fn owner_view() -> AccessView {
         roles: Role::STANDARD.to_vec(),
         viewer_role: Some(Role::Owner),
         can_maintain: true,
+        pending_request: None,
     }
 }
 
@@ -976,4 +977,85 @@ fn denied_button_stays_visible_with_ask_link() {
     });
     assert!(sent.contains("denied-action-sent"));
     assert!(!sent.contains("Ask for Run access"));
+}
+
+fn pending() -> PendingRequest {
+    PendingRequest {
+        id: RequestId("req-1".to_string()),
+        role: Role::View,
+        sent_at: 1_795_442_529,
+    }
+}
+
+#[test]
+fn denied_info_carries_the_pending_request_across_a_reload() {
+    let view = AccessView {
+        pending_request: Some(pending()),
+        ..reader_view()
+    };
+    let info = DeniedInfo::from_load(&Ok(AccessLoad::Ready(view)));
+    let receipt = info.pending.clone().expect("pending receipt");
+    assert_eq!(receipt.id, RequestId("req-1".to_string()));
+    assert_eq!(receipt.sent_at, 1_795_442_529);
+
+    let r = job();
+    let html = render(move || {
+        denied_view(
+            &r,
+            "View",
+            None,
+            &info,
+            info.pending.clone(),
+            Callback::new(|()| {}),
+        )
+    });
+    assert!(html.contains("Request sent"));
+    assert!(html.contains("Sent at 14:02 UTC to Chronon admins"));
+    assert!(
+        !html.contains("access-denied-request"),
+        "no duplicate request"
+    );
+}
+
+#[test]
+fn denied_info_without_pending_request_still_offers_one() {
+    let info = DeniedInfo::from_load(&Ok(AccessLoad::Ready(reader_view())));
+    assert!(info.pending.is_none());
+    assert!(DeniedInfo::from_load(&Ok(AccessLoad::Unwired))
+        .pending
+        .is_none());
+}
+
+#[test]
+fn a_request_sent_now_wins_over_the_loaded_one() {
+    let loaded = pending().sent_at;
+    let fresh = AccessRequestReceipt {
+        id: RequestId("req-2".to_string()),
+        sent_at: loaded + 60,
+    };
+    let info = DeniedInfo {
+        pending: Some(AccessRequestReceipt {
+            id: RequestId("req-1".to_string()),
+            sent_at: loaded,
+        }),
+        ..DeniedInfo::default()
+    };
+    assert_eq!(
+        sent_for(Some(fresh.clone()), &info),
+        Some(fresh),
+        "fresh send overrides"
+    );
+    assert_eq!(sent_for(None, &info), info.pending);
+}
+
+#[test]
+fn access_view_pending_request_round_trips() {
+    let view = AccessView {
+        pending_request: Some(pending()),
+        ..reader_view()
+    };
+    let json = serde_json::to_string(&view).unwrap();
+    let back: AccessView = serde_json::from_str(&json).unwrap();
+    assert_eq!(back, view);
+    assert_eq!(back.pending_receipt().unwrap().sent_at, pending().sent_at);
 }

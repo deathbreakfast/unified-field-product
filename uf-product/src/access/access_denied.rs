@@ -18,6 +18,8 @@ pub struct DeniedInfo {
     pub roles: Vec<Role>,
     /// True when the host wired no backend, so nobody can grant anything.
     pub unwired: bool,
+    /// The reader's open request, so a reload still shows "Request sent".
+    pub pending: Option<AccessRequestReceipt>,
 }
 
 impl DeniedInfo {
@@ -29,6 +31,7 @@ impl DeniedInfo {
                 owners: view.owner_names(),
                 roles: view.roles.clone(),
                 unwired: false,
+                pending: view.pending_receipt(),
             },
             Ok(AccessLoad::Unwired) => Self {
                 unwired: true,
@@ -57,6 +60,14 @@ pub fn denied_tooltip(action: &str, resource: &ResourceRef, owners: &[String]) -
     } else {
         format!("{need} Owners: {}.", join_names(owners))
     }
+}
+
+/// The request to show as sent: one made on this page view, else the one the load found.
+pub(crate) fn sent_for(
+    fresh: Option<AccessRequestReceipt>,
+    info: &DeniedInfo,
+) -> Option<AccessRequestReceipt> {
+    fresh.or_else(|| info.pending.clone())
 }
 
 /// Loads owners and roles once per resource, for the denied views.
@@ -142,7 +153,8 @@ pub(crate) fn denied_view(
 ///
 /// Names the missing action in words ("You need View on billing-rollup to see this job's runs
 /// and logs.") and the owners who review requests, with Request access. After sending it
-/// shows "Request sent" and the time, and offers no second request.
+/// shows "Request sent" and the time, and offers no second request. A request sent earlier
+/// and still open shows the same way after a reload.
 ///
 /// ```rust,ignore
 /// use leptos::prelude::*;
@@ -179,8 +191,16 @@ pub fn AccessDenied(
     let render = move |info: DeniedInfo| {
         resource.with_value(|r| {
             action.with_value(|a| {
-                purpose
-                    .with_value(|p| denied_view(r, a, p.as_deref(), &info, sent.get(), on_request))
+                purpose.with_value(|p| {
+                    denied_view(
+                        r,
+                        a,
+                        p.as_deref(),
+                        &info,
+                        sent_for(sent.get(), &info),
+                        on_request,
+                    )
+                })
             })
         })
     };
@@ -291,7 +311,10 @@ pub fn DeniedActionButton(
 
     view! {
         {move || action.with_value(|a| {
-            label.with_value(|l| denied_action_view(l, a, tooltip, sent.get(), on_ask))
+            label.with_value(|l| {
+                let already = sent.get() || info.with(|i| i.pending.is_some());
+                denied_action_view(l, a, tooltip, already, on_ask)
+            })
         })}
         <RequestAccessDialog
             open=dialog_open

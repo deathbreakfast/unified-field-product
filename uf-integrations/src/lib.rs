@@ -245,8 +245,9 @@ mod shell_layout;
 mod workspace_search;
 
 pub use app_bar::{
-    AppBarSearchSlot, AppBarTrailingSlot, AppBarUtilities, BreadcrumbLink, DefaultAppBarUtilities,
-    RoutedAppBar, ShellAuthMenu, UnifiedFieldAppBar,
+    provide_app_bar_trail, use_app_bar_trail, AppBarSearchSlot, AppBarTrailingSlot,
+    AppBarUtilities, BreadcrumbLink, DefaultAppBarUtilities, RoutedAppBar, ShellAuthMenu,
+    UnifiedFieldAppBar,
 };
 pub use app_nav::{icon_for, AppNavLinks};
 pub use coming_soon_page::{coming_soon_fill_for_path, UnifiedFieldComingSoonPage};
