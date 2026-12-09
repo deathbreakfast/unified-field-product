@@ -9,7 +9,8 @@ use serde::{Deserialize, Serialize};
 /// The viewer's Welcome settings.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WelcomeSettingsDto {
-    /// Whether the viewer dismissed the first-visit Start here card.
+    /// Whether Start here stays hidden: set when the viewer hides it, and when
+    /// Welcome first shows them the first-visit layout.
     pub start_here_hidden: bool,
 }
 

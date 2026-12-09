@@ -56,8 +56,10 @@ pub fn Greeting(
     Effect::new(move |_| hydrated.set(true));
 
     let title = move || {
+        // Until the browser knows which visit this is, show no title rather
+        // than a "Welcome" that returning visitors would see flash by.
         if !hydrated.get() {
-            return "Welcome".to_string();
+            return String::new();
         }
         let name = user.with(|u| {
             u.as_ref()

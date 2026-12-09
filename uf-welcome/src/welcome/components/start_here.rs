@@ -1,4 +1,5 @@
-//! Start here: three first steps for a new member, hidden once they hide it.
+//! Start here: three first steps for a new member, shown on their first visit
+//! to Welcome, and until they hide it during that visit.
 
 use leptos::prelude::*;
 use uf_product::components::{Body1Strong, Caption1, List, ListItem, ListItemTrailing};
@@ -72,7 +73,7 @@ pub fn StartHereCard() -> impl IntoView {
     view! {
         <WelcomeCard
             title="Start here".to_string()
-            description="Three things to do first. This card goes away when they're done, or when you hide it.".to_string()
+            description="Three things to do first. You'll only see this card on your first visit.".to_string()
             test_id="welcome-start-here"
             action=move || view! {
                 <Button

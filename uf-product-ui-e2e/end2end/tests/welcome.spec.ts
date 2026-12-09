@@ -79,6 +79,27 @@ test.describe("welcome", () => {
     await expect(page.getByTestId("welcome-waiting")).toHaveCount(0);
   });
 
+  test("welcome-first-visit-shows-once-happy", async ({ page }) => {
+    await seedAuth(page, "authenticated_verified", {
+      usage_viewer: "e2e-welcome-first-visit-once",
+      featured: ["apps"],
+    });
+    const saved = page.waitForResponse(
+      (res) => res.url().includes("set_start_here_hidden") && res.ok(),
+      { timeout: 60_000 },
+    );
+    await openWelcome(page);
+    await expectLayout(page, "first-visit");
+    await saved;
+    // This visit keeps Start here until it's hidden.
+    await expect(page.getByTestId("welcome-start-here")).toBeVisible();
+
+    await openWelcome(page);
+    await expectLayout(page, "returning");
+    await expect(page.getByTestId("welcome-greeting-title")).not.toContainText("Welcome to");
+    await expect(page.getByTestId("welcome-start-here")).toHaveCount(0);
+  });
+
   test("welcome-returning-cards-happy", async ({ page }) => {
     await seedAuth(page, "authenticated_verified", {
       usage_viewer: "e2e-welcome-returning",

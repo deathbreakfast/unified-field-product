@@ -1,7 +1,8 @@
 //! The signed-in welcome page.
 //!
 //! A first visit (no recent pages, Start here not hidden) leads with Start here
-//! and Featured. A returning visit leads with Waiting on you, Pick up where you
+//! and Featured. Showing it saves Start here as hidden, so the first-visit
+//! layout appears once and later visits are returning ones. A returning visit leads with Waiting on you, Pick up where you
 //! left off and Pinned, with Featured below. Below the Md breakpoint the cards
 //! stack in one column, most useful first.
 //!
@@ -18,6 +19,7 @@ use crate::welcome::components::{
     FeaturedAppsCard, Greeting, KeepsDialog, PinDialog, PinnedCard, PopularAppsCard, RecentCard,
     StartHereCard, WaitingCard, WelcomeData, WelcomeLayoutKind,
 };
+use crate::welcome::server::set_start_here_hidden;
 
 /// The signed-in welcome landing page.
 #[component]
@@ -33,6 +35,21 @@ pub fn WelcomePage() -> impl IntoView {
         data.layout()
     });
     let layout = Memo::new(move |_| settled.get().unwrap_or(WelcomeLayoutKind::Returning));
+    // The first-visit layout shows once: save Start here as hidden on the
+    // server so the next visit is a returning one. The local settings stay
+    // as loaded, so this page view keeps Start here until the person hides it.
+    let first_visit_saved = StoredValue::new(false);
+    Effect::new(move |_| {
+        if settled.get() != Some(WelcomeLayoutKind::FirstVisit) || first_visit_saved.get_value() {
+            return;
+        }
+        first_visit_saved.set_value(true);
+        leptos::task::spawn_local_scoped(async move {
+            if let Err(err) = set_start_here_hidden(true).await {
+                leptos::logging::warn!("welcome: saving the first visit failed: {err}");
+            }
+        });
+    });
     let compact: Signal<bool> = use_breakpoint_down(Breakpoint::Md).into();
     let arrangement = Memo::new(move |_| (layout.get(), compact.get()));
     let layout_name = move || match settled.get() {

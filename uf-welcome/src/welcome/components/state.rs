@@ -209,21 +209,10 @@ impl WelcomeData {
     /// failed recent-pages load shows the returning layout so its error is
     /// visible.
     pub fn layout(&self) -> Option<WelcomeLayoutKind> {
-        let no_recent = match self.recent_pages() {
-            Load::Loading => return None,
-            Load::Ready(pages) => pages.is_empty(),
-            Load::Failed => false,
-        };
-        let hidden = self.settings.data.with(|s| match s {
-            Load::Loading => None,
-            Load::Ready(settings) => Some(settings.start_here_hidden),
-            Load::Failed => Some(false),
-        })?;
-        Some(if no_recent && !hidden {
-            WelcomeLayoutKind::FirstVisit
-        } else {
-            WelcomeLayoutKind::Returning
-        })
+        let recent = self.recent_pages();
+        self.settings
+            .data
+            .with(|settings| pick_layout(&recent, settings))
     }
 
     /// The site name, or "this site" until it is known.
@@ -245,6 +234,30 @@ impl WelcomeData {
     }
 }
 
+/// [`WelcomeData::layout`] over loaded values: first visit only with no recent
+/// pages and Start here not hidden (it's saved as hidden once a first visit
+/// has shown).
+fn pick_layout(
+    recent: &Load<Vec<RecentPageDto>>,
+    settings: &Load<WelcomeSettingsDto>,
+) -> Option<WelcomeLayoutKind> {
+    let no_recent = match recent {
+        Load::Loading => return None,
+        Load::Ready(pages) => pages.is_empty(),
+        Load::Failed => false,
+    };
+    let hidden = match settings {
+        Load::Loading => return None,
+        Load::Ready(settings) => settings.start_here_hidden,
+        Load::Failed => false,
+    };
+    Some(if no_recent && !hidden {
+        WelcomeLayoutKind::FirstVisit
+    } else {
+        WelcomeLayoutKind::Returning
+    })
+}
+
 /// The address bar's host name, or empty on the server.
 fn window_host_name() -> String {
     #[cfg(target_arch = "wasm32")]
@@ -257,5 +270,51 @@ fn window_host_name() -> String {
     #[cfg(not(target_arch = "wasm32"))]
     {
         String::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{pick_layout, Load, WelcomeLayoutKind, WelcomeSettingsDto};
+
+    const SHOWN: WelcomeSettingsDto = WelcomeSettingsDto {
+        start_here_hidden: false,
+    };
+    const HIDDEN: WelcomeSettingsDto = WelcomeSettingsDto {
+        start_here_hidden: true,
+    };
+
+    #[test]
+    fn first_visit_needs_no_recent_pages_and_start_here_shown() {
+        assert_eq!(
+            pick_layout(&Load::Ready(vec![]), &Load::Ready(SHOWN)),
+            Some(WelcomeLayoutKind::FirstVisit)
+        );
+    }
+
+    #[test]
+    fn a_seen_first_visit_is_returning_next_time() {
+        assert_eq!(
+            pick_layout(&Load::Ready(vec![]), &Load::Ready(HIDDEN)),
+            Some(WelcomeLayoutKind::Returning)
+        );
+    }
+
+    #[test]
+    fn waits_for_both_loads() {
+        assert_eq!(pick_layout(&Load::Loading, &Load::Ready(SHOWN)), None);
+        assert_eq!(pick_layout(&Load::Ready(vec![]), &Load::Loading), None);
+    }
+
+    #[test]
+    fn failed_loads_fall_back() {
+        assert_eq!(
+            pick_layout(&Load::Failed, &Load::Ready(SHOWN)),
+            Some(WelcomeLayoutKind::Returning)
+        );
+        assert_eq!(
+            pick_layout(&Load::Ready(vec![]), &Load::Failed),
+            Some(WelcomeLayoutKind::FirstVisit)
+        );
     }
 }

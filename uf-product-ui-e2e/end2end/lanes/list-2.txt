@@ -23,6 +23,7 @@ welcome_admin.spec.ts › welcome-admin › welcome-admin-add-draft-publish-toas
 welcome_admin.spec.ts › welcome-admin › welcome-admin-move-remove-discard-happy
 welcome_admin.spec.ts › welcome-admin › welcome-admin-history-restore-happy
 welcome.spec.ts › welcome › welcome-first-visit-start-here-featured-happy
+welcome.spec.ts › welcome › welcome-first-visit-shows-once-happy
 welcome.spec.ts › welcome › welcome-returning-cards-happy
 welcome.spec.ts › welcome › welcome-nothing-waiting-all-clear-happy
 welcome.spec.ts › welcome › welcome-pin-from-dialog-unpin-from-menu-happy
