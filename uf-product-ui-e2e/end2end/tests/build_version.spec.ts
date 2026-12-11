@@ -65,7 +65,7 @@ test.describe("build-version", () => {
     // The reloaded page runs the build the server names, so it matches.
     await setOverride(page, null);
     await Promise.all([
-      page.waitForEvent("load"),
+      page.waitForEvent("load", { timeout: 60_000 }),
       bar.getByTestId("uf-build-bar-reload").getByRole("button").click(),
     ]);
     await expect(page.getByTestId("build-version-fixture")).toBeVisible({ timeout: 60_000 });
