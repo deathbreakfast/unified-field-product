@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use leptos::prelude::*;
 
-use super::access_card::{card_body, CardActions};
+use super::access_card::{card_body, card_body_with_broad, CardActions};
 use super::access_denied::{denied_action_view, denied_view, sent_for};
 use super::add_access_dialog::add_access_fields;
 use super::backend::{require_with, UnwiredBackend};
@@ -110,6 +110,7 @@ fn no_actions() -> CardActions {
         retry: Callback::new(|()| {}),
         add: Callback::new(|()| {}),
         set_role: Callback::new(|_| {}),
+        remove_broad: Callback::new(|_| {}),
         remove: Callback::new(|_| {}),
     }
 }
@@ -1058,4 +1059,126 @@ fn access_view_pending_request_round_trips() {
     let back: AccessView = serde_json::from_str(&json).unwrap();
     assert_eq!(back, view);
     assert_eq!(back.pending_receipt().unwrap().sent_at, pending().sent_at);
+}
+
+// ---- broad access ------------------------------------------------------------------------
+
+fn everyone_granted() -> BroadAccessState {
+    BroadAccessState {
+        offered: vec![BroadAudience::Everyone],
+        granted: vec![BroadAudience::Everyone],
+    }
+}
+
+#[test]
+fn trait_default_broad_access_offers_nothing_and_refuses_writes_sad() {
+    let backend = FakeBackend::with_view(owner_view());
+    assert_eq!(
+        block_on(backend.broad_access(&job())),
+        Ok(BroadAccessState::default())
+    );
+    let err = block_on(backend.set_broad(&job(), BroadAudience::Everyone)).unwrap_err();
+    assert!(err.to_string().contains("doesn't offer Everyone"), "{err}");
+    assert!(block_on(backend.remove_broad(&job(), BroadAudience::Everyone)).is_err());
+    assert_eq!(
+        block_on(UnwiredBackend.broad_access(&job())),
+        Ok(BroadAccessState::default())
+    );
+}
+
+#[test]
+fn broad_picker_rows_before_typing_and_by_name() {
+    let offered = [BroadAudience::Everyone, BroadAudience::AnyoneSignedIn];
+    assert_eq!(broad_rows("", &offered), offered.to_vec());
+    assert_eq!(broad_rows("every", &offered), vec![BroadAudience::Everyone]);
+    assert_eq!(
+        broad_rows("signed", &offered),
+        vec![BroadAudience::AnyoneSignedIn]
+    );
+    assert_eq!(broad_rows("anyone", &offered), offered.to_vec());
+    assert!(broad_rows("noor", &offered).is_empty());
+    // Nothing offered, nothing listed.
+    assert!(broad_rows("", &[]).is_empty());
+    assert!(broad_rows("every", &[BroadAudience::AnyoneSignedIn]).is_empty());
+}
+
+#[test]
+fn broad_copy_names_item_owners_and_lock() {
+    let owners = vec!["Finance demo operators".to_string()];
+    let c = broad::grant_confirmation(BroadAudience::Everyone, "Larkspur demo books", &owners);
+    assert_eq!(
+        c.headline,
+        "Anyone, including people who aren't signed in, will be able to see Larkspur demo books."
+    );
+    assert!(c
+        .points
+        .iter()
+        .any(|p| p.contains("stay with Finance demo operators")));
+    assert_eq!(c.confirm, "Make Larkspur demo books public");
+    let s = broad::grant_confirmation(BroadAudience::AnyoneSignedIn, "Books", &[]);
+    assert_eq!(s.confirm, "Share with everyone signed in");
+    assert!(s
+        .headline
+        .contains("People who aren't signed in still can't."));
+    assert_eq!(
+        broad::locked_role_caption(BroadAudience::Everyone),
+        "Everyone can only view. Can edit and Owner need a person, team or group."
+    );
+    assert_eq!(
+        broad::added_notice(BroadAudience::Everyone, "Books"),
+        "Everyone can now view Books."
+    );
+    let (title, body, button) =
+        broad::remove_confirmation(BroadAudience::Everyone, "Books", &owners);
+    assert_eq!(title, "Make Books private?");
+    assert!(body.contains("Finance demo operators still owns it."));
+    assert_eq!(button, "Make Books private");
+    assert_eq!(
+        everyone_granted().footnote("workspace").as_deref(),
+        Some("Anyone can see this workspace, including people who aren't signed in.")
+    );
+    assert_eq!(BroadAccessState::default().footnote("workspace"), None);
+}
+
+#[test]
+fn card_shows_everyone_row_first_with_public_marker() {
+    let html = render(move || {
+        card_body_with_broad(
+            &job(),
+            CardState::Ready(owner_view()),
+            &everyone_granted(),
+            false,
+            no_actions(),
+        )
+    });
+    assert_eq!(html.matches("data-testid=\"access-row\"").count(), 6);
+    assert!(html.contains("data-key=\"broad:everyone\""));
+    assert!(html.contains("broad-marker"));
+    assert!(html.contains("Public"));
+    assert!(html.contains("access-card-broad-footnote"));
+    // Can view is text, not a Select: still five Selects for the five named rows.
+    assert_eq!(html.matches("access-row-role-select").count(), 5);
+    let broad_at = html.find("broad:everyone").unwrap();
+    assert_eq!(
+        html[..broad_at]
+            .matches("data-testid=\"access-row\"")
+            .count(),
+        1,
+        "Everyone's row comes first"
+    );
+}
+
+#[test]
+fn card_reader_sees_everyone_row_without_menu() {
+    let html = render(move || {
+        card_body_with_broad(
+            &job(),
+            CardState::Ready(reader_view()),
+            &everyone_granted(),
+            false,
+            no_actions(),
+        )
+    });
+    assert!(html.contains("broad:everyone"));
+    assert!(!html.contains("access-row-menu"));
 }
