@@ -3,7 +3,7 @@
 #![allow(missing_docs, clippy::unwrap_used, clippy::expect_used)]
 
 use uf_product::inventory;
-use uf_product::routes::{get_all_app_route_paths, AppRegistration, AppRegistry};
+use uf_product::routes::{get_all_app_route_paths, AppKind, AppRegistration, AppRegistry};
 
 inventory::submit! {
     AppRegistration {
@@ -12,6 +12,7 @@ inventory::submit! {
         description: "First linked fixture app",
         icon: "Cube",
         route_path: "/fixture-alpha",
+        kind: AppKind::WebApp,
         repository: Some("https://example.com/alpha"),
         crate_name: None,
         brand_seed: None,
@@ -26,6 +27,7 @@ inventory::submit! {
         description: "Second linked fixture app",
         icon: "Cube",
         route_path: "/fixture-beta",
+        kind: AppKind::Service,
         repository: None,
         crate_name: Some("fixture-beta"),
         brand_seed: Some("#112233"),
@@ -63,6 +65,16 @@ fn lookup_by_id_returns_registered_metadata() {
     assert_eq!(beta.brand_seed, Some("#112233"));
     let alpha = registry.get("fixture-alpha").expect("alpha registered");
     assert_eq!(alpha.repository, Some("https://example.com/alpha"));
+}
+
+#[test]
+fn kind_is_carried_and_defaults_to_web_app() {
+    let registry = AppRegistry::auto_discover();
+    assert_eq!(registry.get("fixture-alpha").unwrap().kind, AppKind::WebApp);
+    assert_eq!(registry.get("fixture-beta").unwrap().kind, AppKind::Service);
+    assert_eq!(AppKind::default(), AppKind::WebApp);
+    assert_eq!(AppKind::Worker.as_str(), "worker");
+    assert_eq!(AppKind::Service.label(), "Service");
 }
 
 #[test]
