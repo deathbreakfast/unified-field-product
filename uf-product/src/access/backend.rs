@@ -546,6 +546,45 @@ pub trait ResourceAccessBackend: Send + Sync {
         let _ = (actor, kind);
         Ok(Vec::new())
     }
+    /// Which broad audiences (Everyone, Anyone signed in) the host offers on `resource`, and
+    /// which it is shared with now.
+    ///
+    /// The default offers nothing and reports nothing granted, so the card shows no Broad
+    /// access group. See [`super::broad`].
+    async fn broad_access(
+        &self,
+        resource: &ResourceRef,
+    ) -> Result<super::BroadAccessState, AccessError> {
+        let _ = resource;
+        Ok(super::BroadAccessState::default())
+    }
+    /// Give `audience` View on `resource`. Implementations refuse any audience the host
+    /// doesn't offer. The default refuses.
+    async fn set_broad(
+        &self,
+        resource: &ResourceRef,
+        audience: super::BroadAudience,
+    ) -> Result<(), AccessError> {
+        let _ = (resource, audience);
+        Err(broad_unsupported())
+    }
+    /// Take `audience` off `resource`. The default refuses.
+    async fn remove_broad(
+        &self,
+        resource: &ResourceRef,
+        audience: super::BroadAudience,
+    ) -> Result<(), AccessError> {
+        let _ = (resource, audience);
+        Err(broad_unsupported())
+    }
+}
+
+#[cfg(feature = "ssr")]
+fn broad_unsupported() -> AccessError {
+    AccessError::Backend {
+        op: "change broad access".to_string(),
+        message: "this host doesn't offer Everyone or Anyone signed in".to_string(),
+    }
 }
 
 /// Install the resource-access backend for this Leptos runtime (host bootstrap).
