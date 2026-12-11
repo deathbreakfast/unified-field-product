@@ -22,6 +22,7 @@
 //! | Pick a team, group or person | [`PrincipalPicker`] |
 //! | Stand in for what the reader can't use | [`AccessDenied`], [`DeniedActionButton`] |
 //! | Ask the owners for access | [`RequestAccessDialog`] |
+//! | Share with Everyone or Anyone signed in (View only) | [`ResourceAccessBackend::broad_access`], [`BroadAudience`] |
 //!
 //! # Wiring a backend
 //!
@@ -102,11 +103,44 @@
 //!
 //! Role changes and adds ask for a recent authenticator code through the shell's step-up
 //! dialog (the one `lepton-shell` mounts) and retry once the code is accepted.
+//!
+//! # Broad access
+//!
+//! A host can let owners share a resource with Everyone (anyone, signed in or not) or Anyone
+//! signed in, View only. Implement the three optional backend methods; the card then shows a
+//! Broad access group in Add people, locks the role to Can view, asks the owner to confirm,
+//! asks for a code, and marks the row Public or Signed in:
+//!
+//! ```rust,ignore
+//! use uf_product::access::{AccessError, BroadAccessState, BroadAudience, ResourceRef};
+//!
+//! # struct StoreAccess;
+//! #[async_trait::async_trait]
+//! impl uf_product::access::ResourceAccessBackend for StoreAccess {
+//!     # async fn access(&self, r: &ResourceRef) -> Result<uf_product::access::AccessView, AccessError> { todo!() }
+//!     // ...the required methods above...
+//!     async fn broad_access(&self, r: &ResourceRef) -> Result<BroadAccessState, AccessError> {
+//!         Ok(BroadAccessState {
+//!             offered: vec![BroadAudience::Everyone],
+//!             granted: todo!("read the resource's View allow list"),
+//!         })
+//!     }
+//!     async fn set_broad(&self, r: &ResourceRef, a: BroadAudience) -> Result<(), AccessError> {
+//!         todo!("give `a` View on r as the session actor")
+//!     }
+//!     async fn remove_broad(&self, r: &ResourceRef, a: BroadAudience) -> Result<(), AccessError> {
+//!         todo!()
+//!     }
+//! }
+//! ```
+//!
+//! Without them the defaults offer nothing and the card looks as it always has.
 
 mod access_card;
 mod access_denied;
 mod add_access_dialog;
 mod backend;
+pub mod broad;
 pub(crate) mod parts;
 mod principal_picker;
 mod remove_access_dialog;
@@ -131,11 +165,15 @@ pub use backend::{
 pub use backend::{
     provide_resource_access_backend, require, use_resource_access_backend, ResourceAccessBackend,
 };
-pub use principal_picker::{build_listing, PickerGroup, PickerListing, PickerRow, PrincipalPicker};
+pub use broad::{BroadAccessState, BroadAudience, RemoveBroadDialog};
+pub use principal_picker::{
+    broad_rows, build_listing, PickerGroup, PickerListing, PickerRow, PrincipalPicker,
+};
 pub use remove_access_dialog::{write_error_text, RemoveAccessDialog};
 pub use request_access_dialog::{goes_to_caption, RequestAccessDialog};
 pub use server::{
-    can_act_on_resource, load_resource_access, remove_resource_access, request_resource_access,
-    search_access_principals, set_resource_access_role, MAX_REASON_CHARS, MIN_QUERY_CHARS,
+    can_act_on_resource, load_broad_access, load_resource_access, remove_resource_access,
+    remove_resource_broad_access, request_resource_access, search_access_principals,
+    set_resource_access_role, set_resource_broad_access, MAX_REASON_CHARS, MIN_QUERY_CHARS,
 };
 pub use step_up::is_step_up_challenge;
