@@ -7,7 +7,7 @@
 
 use leptos::prelude::*;
 use uf_product::primitives::{Button, ButtonAppearance, Tooltip};
-use uf_product::{register_app_bar_utility, AppBarUtilityContribution};
+use uf_product::{register_app_bar_utility, use_apps_launcher_open, AppBarUtilityContribution};
 
 use crate::apps_launcher::AppsLauncher;
 
@@ -17,7 +17,7 @@ pub const APP_BAR_UTILITY_ORDER: u8 = 20;
 /// Apps control for the product app bar. Opens the apps search launcher.
 #[component]
 pub fn AppBarAppsButton() -> impl IntoView {
-    let open = RwSignal::new(false);
+    let open = use_apps_launcher_open().map_or_else(|| RwSignal::new(false), |shared| shared.0);
 
     view! {
         <Tooltip content="Apps">

@@ -13,6 +13,10 @@ for Unified Field hosts. Persistence and `#[server]` ops live in the domain repo
   (`#mount-inbox-routes` in the same rustdoc).
 - **Lazy inbox route** — Optional WASM code-split of the inbox leaf (`lazy-routes`;
   `#lazy-routes` in rustdoc).
+- **Preferences page** — `/notifications/preferences`, where each person picks
+  in app, email and text per notification kind, the email digest and quiet
+  hours, and verifies a phone number. Text only shows when the host installs a
+  Text channel.
 
 ## Mount
 

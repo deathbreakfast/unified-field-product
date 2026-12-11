@@ -6,8 +6,8 @@ use leptos_router::components::{Outlet, ParentRoute, Redirect, Route, Router, Ro
 use leptos_router::path;
 use uf_apps::UfAppsRoutes;
 use uf_integrations::{
-    provide_shell_auth_menu, RoutedAppBar, ShellAppBar, ShellFloatingActions, ShellLeftNav,
-    UnifiedFieldShellLayout,
+    provide_app_bar_trail, provide_shell_auth_menu, RoutedAppBar, ShellAppBar,
+    ShellFloatingActions, ShellLeftNav, UnifiedFieldShellLayout,
 };
 use uf_notifications::NotificationsRoutes;
 use uf_product::components::{
@@ -21,7 +21,8 @@ use crate::harness_auth_menu::HarnessAuthMenu;
 use crate::pages::{
     AdaptiveSheetPage, AuthSignInPage, BuildVersionFixturePage, ComingSoonDemoPage, GateEmailPage,
     GatePermissionAllowPage, GatePermissionPage, HelpFixtureDeferredPage, HomePage,
-    NotFoundDemoPage, ScrollChromePage, UtilitiesOverridePage, WorkspaceSearchHitPage,
+    NotFoundDemoPage, PermissionRequestPage, ScrollChromePage, UtilitiesOverridePage,
+    WorkspaceSearchHitPage,
 };
 use uf_product::telemetry::{PageViewTracker, UfAppRouteEntry};
 
@@ -60,7 +61,14 @@ pub fn App() -> impl IntoView {
     {
         crate::wire_e2e_permissions();
         provide_context(crate::e2e_higgs_config());
+        // Shell pages no app owns file against this repo; `/coming-soon` keeps
+        // none so the missing-repository state stays testable.
+        uf_help::set_host_repository(
+            "https://github.com/unified-field-dev/unified-field-product",
+            &["/coming-soon"],
+        );
     }
+    uf_product::provide_apps_launcher_open();
     provide_shell_auth_menu(|| view! { <HarnessAuthMenu /> });
     uf_help::ensure_linked();
     uf_appearance::ensure_linked();
@@ -81,6 +89,7 @@ pub fn App() -> impl IntoView {
                         <ParentRoute path=path!("") view=ChromeShell>
                             <Route path=path!("") view=HomePage />
                             <Route path=path!("adaptive-sheet") view=AdaptiveSheetPage />
+                            <Route path=path!("permission-request") view=PermissionRequestPage />
                             <Route path=path!("scroll-chrome") view=ScrollChromePage />
                             <Route path=path!("workspace-search-hit") view=WorkspaceSearchHitPage />
                             <Route path=path!("gate/email") view=GateEmailPage />
@@ -115,6 +124,7 @@ pub fn App() -> impl IntoView {
 fn ChromeShell() -> impl IntoView {
     let selected_value = RwSignal::new(None::<String>);
     let open_categories = RwSignal::new(Vec::<String>::new());
+    provide_app_bar_trail();
 
     view! {
         <UnifiedFieldShellLayout>

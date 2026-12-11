@@ -1,89 +1,93 @@
-//! Featured apps card.
+//! Featured: apps the site's admins picked, as tiles.
 
 use leptos::prelude::*;
-use leptos::tachys::view::any_view::IntoAny;
-use leptos_router::components::A;
-use uf_product::primitives::{Button, ButtonAppearance};
+use leptos_router::hooks::use_navigate;
+use uf_product::components::{AutoGrid, EmptyState, EmptyStateCallToAction};
+use uf_product::primitives::{Button, ButtonAppearance, Link};
 
-use crate::welcome::server::{can_manage_welcome_featured, get_featured_apps, AppLinkDto};
-
-use super::app_links_body::{AppLinksBody, AppLinksSkeleton};
+use super::app_links_body::{CardError, CardSkeleton, RowShape};
+use super::app_tile::AppTile;
+use super::state::{Load, WelcomeData};
 use super::WelcomeCard;
 
-/// Featured apps card body.
-#[component]
-pub fn FeaturedAppsCardBody() -> impl IntoView {
-    // Browser-only fetch: avoids SSR empty freeze and StyleRegistry races on this host.
-    let links = RwSignal::new(Option::<Result<Vec<AppLinkDto>, ServerFnError>>::None);
-    Effect::new(move |_| {
-        if !cfg!(target_arch = "wasm32") {
-            return;
-        }
-        leptos::task::spawn_local_scoped(async move {
-            links.set(Some(get_featured_apps().await));
-        });
-    });
-    let resource = Resource::new(
-        move || links.get(),
-        |current| async move {
-            match current {
-                Some(v) => v,
-                None => Ok(Vec::new()),
-            }
-        },
-    );
+/// Featured admin route.
+const ADMIN_PATH: &str = "/welcome/admin";
 
-    view! {
-        <div data-testid="featured-apps-card">
-            {move || match links.get() {
-                None => view! { <AppLinksSkeleton /> }.into_any(),
-                Some(_) => view! {
-                    <AppLinksBody
-                        links=resource
-                        empty_message="No featured apps yet."
-                        error_label="Failed to load featured apps"
-                    />
-                }.into_any(),
-            }}
-        </div>
-    }
-}
-
-/// Featured apps card for the welcome page.
+/// The Featured card. Members never see it empty; admins get a way to fill it.
 #[component]
 pub fn FeaturedAppsCard() -> impl IntoView {
-    let can_manage = Resource::new(
-        || (),
-        |()| async move { can_manage_welcome_featured().await },
-    );
+    let data = WelcomeData::use_context();
+    let can_manage = Memo::new(move |_| data.can_manage.get_ready().unwrap_or(false));
+    let hidden = Memo::new(move |_| {
+        let empty = data
+            .featured
+            .data
+            .with(|d| d.ready().is_some_and(Vec::is_empty));
+        empty && !can_manage.get()
+    });
+    move || (!hidden.get()).then(|| view! { <FeaturedFrame can_manage=can_manage /> })
+}
 
+#[component]
+fn FeaturedFrame(can_manage: Memo<bool>) -> impl IntoView {
+    let data = WelcomeData::use_context();
+    let navigate = use_navigate();
     view! {
-        <div id="welcome-featured-card">
-            <WelcomeCard
-                title="Featured"
-                subtitle="Promoted apps for this host"
-                footer=move || view! {
-                    <span id="welcome-featured-view-all">
-                        <A href="/apps" attr:style="text-decoration: none;">
-                            <Button appearance=ButtonAppearance::Secondary>"View all apps"</Button>
-                        </A>
-                    </span>
-                    {move || match can_manage.get() {
-                        Some(Ok(true)) => view! {
-                            <A href="/welcome/admin" attr:style="text-decoration: none; margin-left: 8px;">
-                                <span data-testid="manage-featured-link">
-                                    <Button appearance=ButtonAppearance::Subtle>
-                                        "Manage featured"
+        <WelcomeCard
+            title="Featured".to_string()
+            description=Signal::derive(move || format!("Picked by {}'s admins", data.site_name()))
+            id="welcome-featured-card"
+            test_id="featured-apps-card"
+            action=move || view! {
+                <Show when=move || can_manage.get()>
+                    <Link href=ADMIN_PATH.to_string() inline=true attr:data-testid="manage-featured-link">
+                        "Manage"
+                    </Link>
+                </Show>
+            }
+        >
+            {move || match data.featured.data.get() {
+                Load::Loading => view! {
+                    <CardSkeleton shape=RowShape::Tile test_id="featured-apps-loading" />
+                }
+                .into_any(),
+                Load::Failed => view! {
+                    <CardError
+                        what="featured apps"
+                        on_retry=Callback::new(move |()| data.featured.retry())
+                        test_id="featured-apps-error"
+                    />
+                }
+                .into_any(),
+                Load::Ready(apps) if apps.is_empty() => {
+                    let navigate = navigate.clone();
+                    view! {
+                        <div data-testid="featured-apps-empty">
+                            <EmptyState
+                                message="No apps are featured yet"
+                                description="Choose a few so new members know where to start."
+                            >
+                                <EmptyStateCallToAction slot:call_to_action>
+                                    <Button
+                                        appearance=ButtonAppearance::Primary
+                                        attr:data-testid="featured-apps-choose"
+                                        on_click=Callback::new(move |_| navigate(ADMIN_PATH, Default::default()))
+                                    >
+                                        "Choose featured apps"
                                     </Button>
-                                </span>
-                            </A>
-                        }.into_any(),
-                        _ => ().into_any(),
-                    }}
-                }.into_any()
-            >
-                <FeaturedAppsCardBody />
-            </WelcomeCard>
-        </div>
+                                </EmptyStateCallToAction>
+                            </EmptyState>
+                        </div>
+                    }
+                    .into_any()
+                }
+                Load::Ready(apps) => view! {
+                    <AutoGrid min="220px">
+                        {apps.into_iter().map(|app| view! { <AppTile app=app /> }).collect_view()}
+                    </AutoGrid>
+                }
+                .into_any(),
+            }}
+        </WelcomeCard>
     }
 }

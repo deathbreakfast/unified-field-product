@@ -1,12 +1,62 @@
 //! Resolve Help GitHub repository from `uf_app!` / [`AppRegistration`].
 
-/// Longest-prefix match of `pathname` against registered app `route_path` values.
+/// The host's own repository, used for pages no registered app owns.
+#[cfg(feature = "ssr")]
+struct HostRepository {
+    url: &'static str,
+    excluded_prefixes: &'static [&'static str],
+}
+
+#[cfg(feature = "ssr")]
+static HOST_REPOSITORY: std::sync::OnceLock<HostRepository> = std::sync::OnceLock::new();
+
+/// File reports from pages no registered app owns against the host's repository.
 ///
-/// Returns the matching app's `repository` URL when present.
+/// Pages under `excluded_prefixes` (matched like app `route_path` values) keep
+/// no repository. The first call wins; later calls are ignored, so calling it on
+/// every render is fine.
+#[cfg(feature = "ssr")]
+pub fn set_host_repository(url: &'static str, excluded_prefixes: &'static [&'static str]) {
+    let _ = HOST_REPOSITORY.set(HostRepository {
+        url,
+        excluded_prefixes,
+    });
+}
+
+/// Repository for `pathname`: the owning app's `repository` (which may be
+/// unset), or the host's when no registered app owns the page.
 #[cfg(feature = "ssr")]
 #[must_use]
 pub fn resolve_help_repository(pathname: &str) -> Option<&'static str> {
-    resolve_help_app(pathname).and_then(|a| a.repository)
+    pick_repository(
+        pathname,
+        resolve_help_app(pathname).map(|a| a.repository),
+        HOST_REPOSITORY.get(),
+    )
+}
+
+/// An owning app's choice always wins, so its reports never go to the host.
+#[cfg(feature = "ssr")]
+fn pick_repository(
+    pathname: &str,
+    owner_repository: Option<Option<&'static str>>,
+    host: Option<&HostRepository>,
+) -> Option<&'static str> {
+    if let Some(repository) = owner_repository {
+        return repository;
+    }
+    let host = host?;
+    let excluded = host
+        .excluded_prefixes
+        .iter()
+        .any(|prefix| path_under(pathname, prefix));
+    (!excluded).then_some(host.url)
+}
+
+#[cfg(feature = "ssr")]
+fn path_under(path: &str, route: &str) -> bool {
+    let prefix = route.trim_end_matches('/');
+    path == route || path == prefix || path.starts_with(&format!("{prefix}/"))
 }
 
 /// Longest-prefix match of `pathname` against registered app `route_path` values.
@@ -18,10 +68,7 @@ pub(crate) fn resolve_help_app(pathname: &str) -> Option<&'static uf_product::Ap
     let path = if pathname.is_empty() { "/" } else { pathname };
     let mut best: Option<&AppRegistration> = None;
     for app in AppRegistry::auto_discover().iter() {
-        let prefix = app.route_path.trim_end_matches('/');
-        let matches =
-            path == app.route_path || path == prefix || path.starts_with(&format!("{prefix}/"));
-        if !matches {
+        if !path_under(path, app.route_path) {
             continue;
         }
         let better = match best {
@@ -78,6 +125,49 @@ mod tests {
     #[test]
     fn parse_github_owner_repo_rejects_non_github() {
         assert!(parse_github_owner_repo("https://gitlab.com/acme/widget").is_none());
+    }
+
+    #[cfg(feature = "ssr")]
+    const HOST: HostRepository = HostRepository {
+        url: "https://github.com/acme/host",
+        excluded_prefixes: &["/coming-soon"],
+    };
+
+    #[cfg(feature = "ssr")]
+    #[test]
+    fn pick_repository_unowned_page_uses_host_happy() {
+        assert_eq!(
+            pick_repository("/", None, Some(&HOST)),
+            Some("https://github.com/acme/host")
+        );
+        assert_eq!(
+            pick_repository("/gate/email", None, Some(&HOST)),
+            Some("https://github.com/acme/host")
+        );
+    }
+
+    #[cfg(feature = "ssr")]
+    #[test]
+    fn pick_repository_owner_wins_happy() {
+        let owner = Some(Some("https://github.com/acme/widget"));
+        assert_eq!(
+            pick_repository("/widget", owner, Some(&HOST)),
+            Some("https://github.com/acme/widget")
+        );
+    }
+
+    #[cfg(feature = "ssr")]
+    #[test]
+    fn pick_repository_owner_without_repository_stays_none_sad() {
+        assert_eq!(pick_repository("/widget", Some(None), Some(&HOST)), None);
+    }
+
+    #[cfg(feature = "ssr")]
+    #[test]
+    fn pick_repository_excluded_or_no_host_is_none_sad() {
+        assert_eq!(pick_repository("/coming-soon", None, Some(&HOST)), None);
+        assert_eq!(pick_repository("/coming-soon/x", None, Some(&HOST)), None);
+        assert_eq!(pick_repository("/", None, None), None);
     }
 
     #[cfg(feature = "ssr")]

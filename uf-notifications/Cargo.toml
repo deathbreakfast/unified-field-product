@@ -40,6 +40,7 @@ chrono = { workspace = true, features = ["serde"] }
 
 valence = { workspace = true, optional = true }
 lepton-identity = { workspace = true, optional = true }
+lepton-auth = { workspace = true, default-features = false, optional = true }
 
 inventory = { workspace = true }
 
@@ -55,6 +56,8 @@ hydrate = [
     "uf-integrations/hydrate",
     "uf-help/hydrate",
     "uf-notifications-api/hydrate",
+    "dep:lepton-auth",
+    "lepton-auth/hydrate",
     "orbital-paging/hydrate",
     "orbital-primitives/hydrate"]
 ssr = [
@@ -68,5 +71,7 @@ ssr = [
     "uf-notifications-api/ssr",
     "dep:valence",
     "dep:lepton-identity",
+    "dep:lepton-auth",
+    "lepton-auth/ssr",
     "orbital-paging/ssr",
     "orbital-primitives/ssr"]

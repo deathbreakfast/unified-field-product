@@ -8,6 +8,8 @@ pub mod build_version_fixture;
 mod app_state;
 mod detail_extension_fixture;
 #[cfg(feature = "ssr")]
+mod e2e_notify_contacts;
+#[cfg(feature = "ssr")]
 mod e2e_permissions;
 #[cfg(feature = "ssr")]
 mod e2e_spectra;
@@ -28,6 +30,8 @@ pub mod seed;
 pub use app::{shell, App};
 #[cfg(feature = "ssr")]
 pub use app_state::AppState;
+#[cfg(feature = "ssr")]
+pub use e2e_notify_contacts::{last_phone_code, register_e2e_contacts, reset_notification_prefs};
 #[cfg(feature = "ssr")]
 pub use e2e_permissions::{
     wire_e2e_permissions, E2E_PERMISSION_ALLOW, E2E_PERMISSION_ALLOW_FLAG,

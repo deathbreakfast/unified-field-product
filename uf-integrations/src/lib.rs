@@ -223,7 +223,8 @@
 //!
 //! - [`UnifiedFieldShellLayout`] — top-level shell composition.
 //! - [`UnifiedFieldAppBar`] — the app bar itself.
-//! - [`SearchSourcePicker`] — multi-source search combobox.
+//! - [`SearchSourcePicker`] — multi-source search combobox; [`SearchSourcePickerGroup`]
+//!   adds caller rows above the source groups.
 //! - `uf-product` — session, `RequireAuthenticated`, appearance preferences.
 //! - `uf-help` / `uf-apps` / `uf-appearance` — optional app-bar offerings.
 //! - `uf-search-core` — `SearchSourceKey` / provider registry.
@@ -244,8 +245,9 @@ mod shell_layout;
 mod workspace_search;
 
 pub use app_bar::{
-    AppBarSearchSlot, AppBarTrailingSlot, AppBarUtilities, BreadcrumbLink, DefaultAppBarUtilities,
-    RoutedAppBar, ShellAuthMenu, UnifiedFieldAppBar,
+    provide_app_bar_trail, use_app_bar_trail, AppBarSearchSlot, AppBarTrailingSlot,
+    AppBarUtilities, BreadcrumbLink, DefaultAppBarUtilities, RoutedAppBar, ShellAuthMenu,
+    UnifiedFieldAppBar,
 };
 pub use app_nav::{icon_for, AppNavLinks};
 pub use coming_soon_page::{coming_soon_fill_for_path, UnifiedFieldComingSoonPage};
@@ -256,7 +258,7 @@ pub use host_notification_bell::{
     ShellNotificationBellFactory,
 };
 pub use not_found_page::UnifiedFieldNotFoundPage;
-pub use search_source_picker::SearchSourcePicker;
+pub use search_source_picker::{SearchSourcePicker, SearchSourcePickerGroup};
 pub use shell_layout::{
     ShellAppBar, ShellFloatingActions, ShellLeftNav, ShellMounted, ShellSidebarToggle,
     UnifiedFieldShellLayout,

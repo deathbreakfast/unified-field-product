@@ -1,67 +1,71 @@
 use leptos::children::{Children, ViewFnOnce};
 use leptos::prelude::*;
-use turf::inline_style_sheet_values;
 use uf_product::components::{
-    Caption1, Card, CardContent, CardFooter, CardHeader, CardHeaderDescription, CardSectionBorder,
-    Title3,
+    Caption1, Card, CardContent, CardFooter, CardHeader, CardHeaderAction, CardHeaderDescription,
+    Subtitle1,
 };
 
-/// Reusable card component for welcome page sections.
-///
-/// Provides a consistent structure with title, subtitle, body content, and optional footer.
+/// Card frame for every Welcome section: title, optional description and
+/// header action, body, and optional footer.
 #[component]
 pub fn WelcomeCard(
-    /// Card title (displayed in header)
-    title: &'static str,
-    /// Card subtitle/description (displayed in header)
-    subtitle: &'static str,
-    /// Main card body content
+    /// Card title.
+    #[prop(into)]
+    title: Signal<String>,
+    /// One line under the title.
+    #[prop(optional, into)]
+    description: Option<Signal<String>>,
+    /// Element id (help spotlight anchor).
+    #[prop(optional)]
+    id: Option<&'static str>,
+    /// `data-testid` of the card wrapper.
+    #[prop(optional)]
+    test_id: Option<&'static str>,
+    /// Right-aligned header control (Hide, Manage).
+    #[prop(optional, into)]
+    action: Option<ViewFnOnce>,
+    /// Main card body content.
     children: Children,
-    /// Optional footer content (typically action buttons)
+    /// Optional footer content (links and buttons).
     #[prop(optional, into)]
     footer: Option<ViewFnOnce>,
 ) -> impl IntoView {
-    let (style_sheet, class_names) = inline_style_sheet_values! {
-        // Thaw Card defaults to `width: 720px; margin: auto;`
-        // In a grid that can cause overflow past the padded container.
-        // Force cards to fill their grid cell.
-        .Card {
-            width: 100%;
-            max-width: 100%;
-            margin: 0;
-            box-sizing: border-box;
-        }
-
-        .CardBody {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            flex-grow: 1;
-        }
-    };
-
-    view! {
-        <style>{style_sheet}</style>
-        <Card class=class_names.card>
+    let heading = move || view! { <Subtitle1>{move || title.get()}</Subtitle1> };
+    // Orbital's header slots are optional props, so each combination is its own view.
+    let header = match (description, action) {
+        (Some(d), Some(a)) => view! {
             <CardHeader>
-                <Title3>{title}</Title3>
-                <CardHeaderDescription slot>
-                    <Caption1>{subtitle}</Caption1>
-                </CardHeaderDescription>
+                {heading()}
+                <CardHeaderDescription slot><Caption1>{move || d.get()}</Caption1></CardHeaderDescription>
+                <CardHeaderAction slot>{a.run()}</CardHeaderAction>
             </CardHeader>
-            <CardContent class=class_names.card_body>
-                {children()}
-            </CardContent>
-            {footer.map(|footer_fn| {
-                view! {
-                    <>
-                        <CardSectionBorder />
-                        <CardFooter>
-                            {footer_fn.run()}
-                        </CardFooter>
-                    </>
-                }
-            })}
-        </Card>
+        }
+        .into_any(),
+        (Some(d), None) => view! {
+            <CardHeader>
+                {heading()}
+                <CardHeaderDescription slot><Caption1>{move || d.get()}</Caption1></CardHeaderDescription>
+            </CardHeader>
+        }
+        .into_any(),
+        (None, Some(a)) => view! {
+            <CardHeader>
+                {heading()}
+                <CardHeaderAction slot>{a.run()}</CardHeaderAction>
+            </CardHeader>
+        }
+        .into_any(),
+        (None, None) => view! { <CardHeader>{heading()}</CardHeader> }.into_any(),
+    };
+    view! {
+        <div id=id data-testid=test_id>
+            <Card>
+                {header}
+                <CardContent>
+                    {children()}
+                </CardContent>
+                {footer.map(|footer| view! { <CardFooter>{footer.run()}</CardFooter> })}
+            </Card>
+        </div>
     }
 }
