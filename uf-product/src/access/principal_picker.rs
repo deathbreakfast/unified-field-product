@@ -5,6 +5,7 @@
 
 use leptos::prelude::*;
 
+use super::broad::{broad_badge, broad_persona, BroadAudience};
 use super::parts::{principal_persona, tint_badge};
 use super::server::{search_access_principals, MIN_QUERY_CHARS};
 use super::{AccessEntry, PrincipalKind, PrincipalRef, PrincipalResults, Role};
@@ -88,6 +89,47 @@ pub fn build_listing(
 }
 
 const PREFIX: &str = "principal-picker";
+/// Picker keys of broad rows start with this.
+const BROAD_KEY: &str = "broad:";
+
+/// The broad audiences to list for `query`: every offered one before typing, then those
+/// whose name matches ("every", "signed", "anyone").
+#[must_use]
+pub fn broad_rows(query: &str, offered: &[BroadAudience]) -> Vec<BroadAudience> {
+    let short = query.trim().chars().count() < MIN_QUERY_CHARS;
+    offered
+        .iter()
+        .copied()
+        .filter(|a| short || a.matches_query(query))
+        .collect()
+}
+
+fn broad_group_view(rows: Vec<BroadAudience>, granted: &[BroadAudience]) -> impl IntoView {
+    let rows = rows
+        .into_iter()
+        .map(|audience| {
+            let held = granted.contains(&audience);
+            let trailing = held.then(|| {
+                view! {
+                    <span data-testid="principal-picker-existing-role">
+                        <Caption2>"Can view"</Caption2>
+                    </span>
+                }
+                .into_any()
+            });
+            shared::row_view(
+                PREFIX,
+                format!("{BROAD_KEY}{}", audience.key()),
+                audience.label().to_string(),
+                held,
+                broad_persona(audience),
+                Some(broad_badge(audience).into_any()),
+                trailing,
+            )
+        })
+        .collect_view();
+    shared::group_view(PREFIX, "broad", "Broad access", rows)
+}
 
 fn row_view(row: PickerRow) -> impl IntoView {
     let key = row.principal.key();
@@ -154,7 +196,17 @@ pub fn PrincipalPicker(
     /// Disables the input and the tag's remove button.
     #[prop(optional, into)]
     disabled: Signal<bool>,
+    /// Broad audiences the host offers. Empty (the default) hides the Broad access group.
+    #[prop(optional, into)]
+    broad_offered: Signal<Vec<BroadAudience>>,
+    /// Broad audiences the resource already has; they show dimmed with Can view.
+    #[prop(optional, into)]
+    broad_granted: Signal<Vec<BroadAudience>>,
+    /// The picked broad audience. Picking one clears `value`, and the other way round.
+    #[prop(optional)]
+    broad_value: Option<RwSignal<Option<BroadAudience>>>,
 ) -> impl IntoView {
+    let broad_value = broad_value.unwrap_or_else(|| RwSignal::new(None));
     let query = RwSignal::new(String::new());
     let selected = RwSignal::new(Vec::<String>::new());
     // Rows the list has offered, so a pick resolves after the list has moved on.
@@ -178,7 +230,16 @@ pub fn PrincipalPicker(
         };
         selected.set(Vec::new());
         query.set(String::new());
+        if let Some(audience) = key
+            .strip_prefix(BROAD_KEY)
+            .and_then(BroadAudience::from_key)
+        {
+            value.set(None);
+            broad_value.set(Some(audience));
+            return;
+        }
         if let Some(pick) = shown.with_value(|rows| rows.iter().find(|p| p.key() == key).cloned()) {
+            broad_value.set(None);
             value.set(Some(pick));
         }
     });
@@ -194,7 +255,9 @@ pub fn PrincipalPicker(
                 }
             }
         });
-        listing_view(listing)
+        let broad = broad_rows(&query.get(), &broad_offered.get());
+        let broad = (!broad.is_empty()).then(|| broad_group_view(broad, &broad_granted.get()));
+        view! { {broad} {listing_view(listing)} }
     };
     let appearance = move || ComboboxAppearance {
         placeholder: MaybeProp::from("Search teams, groups or people".to_string()),
@@ -206,8 +269,28 @@ pub fn PrincipalPicker(
 
     view! {
         <Flex vertical=true gap=FlexGap::Small full_width=true attr:data-testid="principal-picker">
-            {move || match value.get() {
-                Some(picked) => {
+            {move || match (broad_value.get(), value.get()) {
+                (Some(audience), _) => {
+                    let label = audience.label();
+                    view! {
+                        <span data-testid="principal-picker-pick" data-key=format!("{BROAD_KEY}{}", audience.key())>
+                            <Flex gap=FlexGap::Small>
+                                <Tag
+                                    size=TagSize::Medium
+                                    appearance=TagAppearance::Outline
+                                    dismissible=Signal::derive(move || !disabled.get())
+                                    dismiss_label=format!("Remove {label}")
+                                    on_dismiss=move |_: leptos::ev::MouseEvent| broad_value.set(None)
+                                >
+                                    {label}
+                                </Tag>
+                                {broad_badge(audience)}
+                            </Flex>
+                        </span>
+                    }
+                    .into_any()
+                }
+                (None, Some(picked)) => {
                     let label = picked.label.clone();
                     let key = picked.key();
                     view! {
@@ -225,7 +308,7 @@ pub fn PrincipalPicker(
                     }
                     .into_any()
                 }
-                None => view! {
+                (None, None) => view! {
                     <Combobox bind=ComboboxBind::new(query, selected) appearance=appearance()>
                         {options}
                     </Combobox>

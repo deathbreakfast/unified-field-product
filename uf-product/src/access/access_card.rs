@@ -3,9 +3,13 @@
 use leptos::prelude::*;
 
 use super::add_access_dialog::{role_options, AddAccessDialog};
+use super::broad::{
+    added_notice, broad_badge, broad_persona, removed_notice, BroadAccessState, BroadAudience,
+    RemoveBroadDialog,
+};
 use super::parts::{join_names, principal_persona, tint_badge};
 use super::remove_access_dialog::{write_error_text, RemoveAccessDialog};
-use super::server::{load_resource_access, set_resource_access_role};
+use super::server::{load_broad_access, load_resource_access, set_resource_access_role};
 use super::step_up::spawn_with_step_up;
 use super::{AccessEntry, AccessLoad, AccessView, PrincipalKind, PrincipalRef, ResourceRef, Role};
 use crate::components::{
@@ -53,6 +57,8 @@ pub(crate) struct CardActions {
     pub set_role: Callback<(PrincipalRef, Role)>,
     /// Ask to remove a row.
     pub remove: Callback<PrincipalRef>,
+    /// Ask to take a broad audience off (Make private, Stop sharing).
+    pub remove_broad: Callback<BroadAudience>,
 }
 
 fn header(noun: &str, add: Option<Callback<()>>) -> impl IntoView {
@@ -210,6 +216,68 @@ fn row(
     }
 }
 
+/// A broad audience's row: the Public or Signed in marker, Can view as text (there is no
+/// other role to pick), and for owners a menu with Make private or Stop sharing.
+fn broad_row(
+    audience: BroadAudience,
+    can_maintain: bool,
+    stacked: bool,
+    actions: CardActions,
+) -> impl IntoView {
+    let menu = can_maintain.then(|| {
+        let item = match audience {
+            BroadAudience::AnyoneSignedIn => "Stop sharing",
+            _ => "Make private",
+        };
+        view! {
+            <Menu on_select=move |action: &str| {
+                if action == "remove" {
+                    actions.remove_broad.run(audience);
+                }
+            }>
+                <MenuTrigger slot>
+                    <Button
+                        appearance=ButtonAppearance::Subtle
+                        icon=icondata::AiMoreOutlined
+                        attr:aria-label=format!("Actions for {}", audience.label())
+                        attr:data-testid="access-row-menu"
+                    />
+                </MenuTrigger>
+                <MenuItem value="remove">{item}</MenuItem>
+            </Menu>
+        }
+    });
+    let align = if stacked {
+        FlexAlign::Start
+    } else {
+        FlexAlign::Center
+    };
+    view! {
+        <Flex
+            vertical=stacked
+            justify=FlexJustify::SpaceBetween
+            align=align
+            gap=FlexGap::Small
+            full_width=true
+            attr:data-testid="access-row"
+            attr:data-key=format!("broad:{}", audience.key())
+            attr:data-role=Role::View.key()
+        >
+            <Flex gap=FlexGap::Small align=FlexAlign::Center wrap=FlexWrap::Wrap>
+                {broad_persona(audience)}
+                {broad_badge(audience)}
+            </Flex>
+            <Flex gap=FlexGap::Small align=FlexAlign::Center>
+                <span data-testid="access-row-role">
+                    <Body1>{Role::View.label()}</Body1>
+                </span>
+                {menu}
+            </Flex>
+        </Flex>
+        <Divider />
+    }
+}
+
 /// The info bar a reader sees: their own role, then who to ask.
 #[must_use]
 pub fn reader_notice(view: &AccessView, noun: &str) -> String {
@@ -231,6 +299,7 @@ pub fn reader_notice(view: &AccessView, noun: &str) -> String {
 fn ready_body(
     resource: &ResourceRef,
     view: &AccessView,
+    broad: &BroadAccessState,
     stacked: bool,
     actions: CardActions,
 ) -> AnyView {
@@ -243,24 +312,41 @@ fn ready_body(
             </span>
         }
     });
+    let broad_rows = broad
+        .granted
+        .iter()
+        .map(|audience| broad_row(*audience, view.can_maintain, stacked, actions))
+        .collect_view();
     let rows = view
         .entries
         .iter()
         .map(|entry| row(entry, view, stacked, actions))
         .collect_view();
-    let restricted = view.restricted().then(|| {
-        let text = format!("Only the people and groups above can see this {noun}.");
-        view! {
-            <span data-testid="access-card-restricted">
-                <Caption2>{text}</Caption2>
-            </span>
-        }
-    });
+    let restricted = match broad.footnote(noun) {
+        Some(text) => Some(
+            view! {
+                <span data-testid="access-card-broad-footnote">
+                    <Caption2>{text}</Caption2>
+                </span>
+            }
+            .into_any(),
+        ),
+        None => view.restricted().then(|| {
+            let text = format!("Only the people and groups above can see this {noun}.");
+            view! {
+                <span data-testid="access-card-restricted">
+                    <Caption2>{text}</Caption2>
+                </span>
+            }
+            .into_any()
+        }),
+    };
     let super_user = format!("Super User can always manage every {noun}.");
     view! {
         {header(noun, view.can_maintain.then_some(actions.add))}
         {notice}
         <Flex vertical=true gap=FlexGap::Small full_width=true attr:data-testid="access-card-rows">
+            {broad_rows}
             {rows}
         </Flex>
         {restricted}
@@ -271,10 +357,29 @@ fn ready_body(
     .into_any()
 }
 
-/// The card's content for one state. Pure, so each state can be rendered alone.
+/// The card's content for one state, with no broad grants. Pure, so each state can be
+/// rendered alone.
+#[cfg(test)]
 pub(crate) fn card_body(
     resource: &ResourceRef,
     state: CardState,
+    stacked: bool,
+    actions: CardActions,
+) -> AnyView {
+    card_body_with_broad(
+        resource,
+        state,
+        &BroadAccessState::default(),
+        stacked,
+        actions,
+    )
+}
+
+/// [`card_body`] with the resource's broad grants as rows above the rest.
+pub(crate) fn card_body_with_broad(
+    resource: &ResourceRef,
+    state: CardState,
+    broad: &BroadAccessState,
     stacked: bool,
     actions: CardActions,
 ) -> AnyView {
@@ -324,7 +429,7 @@ pub(crate) fn card_body(
             </div>
         }
         .into_any(),
-        CardState::Ready(view) => ready_body(resource, &view, stacked, actions),
+        CardState::Ready(view) => ready_body(resource, &view, broad, stacked, actions),
     }
 }
 
@@ -339,6 +444,10 @@ pub(crate) fn card_body(
 /// row stacks.
 ///
 /// Role changes and adds ask for a recent authenticator code when the server wants one.
+///
+/// When the host's backend offers Everyone or Anyone signed in (see [`super::broad`]), Add
+/// people lists them under Broad access, and a resource shared that way shows their row first
+/// with a Public or Signed in marker and a footnote saying who can see it.
 ///
 /// ```rust,ignore
 /// use leptos::prelude::*;
@@ -361,6 +470,13 @@ pub fn AccessCard(
         move || (resource.get_value(), reload.get()),
         |(r, _)| load_resource_access(r),
     );
+    let broad_load = Resource::new(
+        move || (resource.get_value(), reload.get()),
+        |(r, _)| load_broad_access(r),
+    );
+    let latest_broad = RwSignal::new(BroadAccessState::default());
+    let remove_broad_open = RwSignal::new(false);
+    let removing_broad = RwSignal::new(None::<BroadAudience>);
     let stacked = use_breakpoint_down(Breakpoint::Md);
     let notice = RwSignal::new(None::<String>);
     let error = RwSignal::new(None::<String>);
@@ -372,6 +488,11 @@ pub fn AccessCard(
     Effect::new(move |_| {
         if let Some(Ok(AccessLoad::Ready(view))) = load.get() {
             latest.set(Some(view));
+        }
+    });
+    Effect::new(move |_| {
+        if let Some(Ok(state)) = broad_load.get() {
+            latest_broad.set(state);
         }
     });
     // A refused change reloads, so the row's Select goes back to the role it holds.
@@ -408,6 +529,11 @@ pub fn AccessCard(
             removing.set(Some(principal));
             remove_open.set(true);
         }),
+        remove_broad: Callback::new(move |audience: BroadAudience| {
+            notice.set(None);
+            removing_broad.set(Some(audience));
+            remove_broad_open.set(true);
+        }),
     };
 
     let id = dialog_resource.id.clone();
@@ -429,8 +555,20 @@ pub fn AccessCard(
         )));
         reload.update(|n| *n += 1);
     });
-    let render = move |state: CardState| {
-        resource.with_value(|r| card_body(r, state, stacked.get(), actions))
+    let item = dialog_resource.label.clone();
+    let on_broad_added = Callback::new({
+        let item = item.clone();
+        move |audience: BroadAudience| {
+            notice.set(Some(added_notice(audience, &item)));
+            reload.update(|n| *n += 1);
+        }
+    });
+    let on_broad_removed = Callback::new(move |audience: BroadAudience| {
+        notice.set(Some(removed_notice(audience, &item)));
+        reload.update(|n| *n += 1);
+    });
+    let render = move |state: CardState, broad: BroadAccessState| {
+        resource.with_value(|r| card_body_with_broad(r, state, &broad, stacked.get(), actions))
     };
 
     view! {
@@ -449,8 +587,12 @@ pub fn AccessCard(
                         </span>
                     }
                 })}
-                <Transition fallback=move || render(CardState::Loading)>
-                    {move || load.get().map(|l| render(CardState::from_load(l)))}
+                <Transition fallback=move || render(CardState::Loading, BroadAccessState::default())>
+                    {move || {
+                        // A failed broad read shows no broad rows; the main rows still load.
+                        let broad = broad_load.get().and_then(Result::ok).unwrap_or_default();
+                        load.get().map(|l| render(CardState::from_load(l), broad))
+                    }}
                 </Transition>
             </Flex>
         </Card>
@@ -460,12 +602,21 @@ pub fn AccessCard(
             roles=Signal::derive(move || latest.get().map(|v| v.roles).unwrap_or_default())
             existing=Signal::derive(move || latest.get().map(|v| v.entries).unwrap_or_default())
             on_added=on_added
+            broad=latest_broad
+            on_broad_added=on_broad_added
         />
         <RemoveAccessDialog
             open=remove_open
-            resource=dialog_resource
+            resource=dialog_resource.clone()
             principal=removing
             on_removed=on_removed
+        />
+        <RemoveBroadDialog
+            open=remove_broad_open
+            resource=dialog_resource
+            audience=removing_broad
+            owners=Signal::derive(move || latest.get().map(|v| v.owner_names()).unwrap_or_default())
+            on_removed=on_broad_removed
         />
     }
 }

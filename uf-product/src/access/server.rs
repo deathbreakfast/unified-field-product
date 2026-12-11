@@ -4,7 +4,10 @@
 use leptos::prelude::*;
 use leptos::server_fn::codec::Json;
 
-use super::{AccessLoad, AccessRequestReceipt, PrincipalRef, PrincipalResults, ResourceRef, Role};
+use super::{
+    AccessLoad, AccessRequestReceipt, BroadAccessState, BroadAudience, PrincipalRef,
+    PrincipalResults, ResourceRef, Role,
+};
 
 /// Queries shorter than this return no results, so the directory is never listed whole.
 pub const MIN_QUERY_CHARS: usize = 2;
@@ -186,6 +189,94 @@ pub async fn can_act_on_resource(
         let _ = (resource, action);
         Err(ServerFnError::new(
             "can_act_on_resource requires the ssr feature",
+        ))
+    }
+}
+
+/// Which broad audiences the host offers on `resource`, and which it is shared with now.
+/// Empty when no backend is wired.
+///
+/// # Errors
+///
+/// Returns the backend's error text.
+#[server(LoadBroadAccess, input = Json)]
+pub async fn load_broad_access(resource: ResourceRef) -> Result<BroadAccessState, ServerFnError> {
+    #[cfg(feature = "ssr")]
+    {
+        match super::backend::backend_or_unwired()
+            .broad_access(&resource)
+            .await
+        {
+            Ok(state) => Ok(state),
+            Err(super::AccessError::Unwired) => Ok(BroadAccessState::default()),
+            Err(e) => Err(ServerFnError::new(e.to_string())),
+        }
+    }
+    #[cfg(not(feature = "ssr"))]
+    {
+        let _ = resource;
+        Err(ServerFnError::new(
+            "load_broad_access requires the ssr feature",
+        ))
+    }
+}
+
+/// Give `audience` (Everyone or Anyone signed in) View on `resource`.
+///
+/// Needs a recent authenticator code first, like any grant.
+///
+/// # Errors
+///
+/// Returns a `STEP_UP:` error when the code window is missing or expired, or the backend's
+/// error (for example when the host has that audience switched off).
+#[server(SetResourceBroadAccess, input = Json)]
+pub async fn set_resource_broad_access(
+    resource: ResourceRef,
+    audience: BroadAudience,
+) -> Result<(), ServerFnError> {
+    #[cfg(feature = "ssr")]
+    {
+        crate::permissions::require_step_up("window").await?;
+        super::backend::backend_or_unwired()
+            .set_broad(&resource, audience)
+            .await
+            .map_err(|e| ServerFnError::new(e.to_string()))
+    }
+    #[cfg(not(feature = "ssr"))]
+    {
+        let _ = (resource, audience);
+        Err(ServerFnError::new(
+            "set_resource_broad_access requires the ssr feature",
+        ))
+    }
+}
+
+/// Take `audience` off `resource` (Make private, Stop sharing).
+///
+/// Needs a recent authenticator code first.
+///
+/// # Errors
+///
+/// Returns a `STEP_UP:` error when the code window is missing or expired, or the backend's
+/// error.
+#[server(RemoveResourceBroadAccess, input = Json)]
+pub async fn remove_resource_broad_access(
+    resource: ResourceRef,
+    audience: BroadAudience,
+) -> Result<(), ServerFnError> {
+    #[cfg(feature = "ssr")]
+    {
+        crate::permissions::require_step_up("window").await?;
+        super::backend::backend_or_unwired()
+            .remove_broad(&resource, audience)
+            .await
+            .map_err(|e| ServerFnError::new(e.to_string()))
+    }
+    #[cfg(not(feature = "ssr"))]
+    {
+        let _ = (resource, audience);
+        Err(ServerFnError::new(
+            "remove_resource_broad_access requires the ssr feature",
         ))
     }
 }
