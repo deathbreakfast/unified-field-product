@@ -160,19 +160,17 @@ pub fn E2eAuthProvider(children: ChildrenFn) -> impl IntoView {
                 // Token 0 is the initial load, which the bootstrap already applied.
                 let reload_token = auth.reload_token();
                 let session = auth.session();
-                let refreshed = Resource::new(
-                    move || reload_token.get(),
-                    |token| async move {
-                        if token == 0 {
-                            return None;
-                        }
-                        e2e_get_auth_kind().await.ok()
-                    },
-                );
+                // An Effect, not a Resource: a Resource made inside this Suspense child is
+                // serialized by SSR and breaks hydration. Effects only run in the browser.
                 Effect::new(move |_| {
-                    if let Some(Some(raw)) = refreshed.get() {
-                        session.set(E2eAuthKind::parse(&raw).to_session());
+                    if reload_token.get() == 0 {
+                        return;
                     }
+                    leptos::task::spawn_local(async move {
+                        if let Ok(raw) = e2e_get_auth_kind().await {
+                            session.set(E2eAuthKind::parse(&raw).to_session());
+                        }
+                    });
                 });
                 let _auth_dialog = provide_auth_dialog_controller();
                 // RequireAuthenticated reopens sign-in when a server fn reports an expired session.
