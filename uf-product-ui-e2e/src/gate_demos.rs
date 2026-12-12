@@ -126,6 +126,12 @@ pub async fn e2e_expire_session() -> Result<(), ServerFnError> {
         write_e2e_auth_kind(&session, E2eAuthKind::Anonymous)
             .await
             .map_err(|e| ServerFnError::new(e.to_string()))?;
+        // tower-sessions doesn't save a modified session on a 5xx response, and this
+        // call returns an error on purpose, so save before returning it.
+        session
+            .save()
+            .await
+            .map_err(|e| ServerFnError::new(e.to_string()))?;
     }
     Err(uf_product::unauthenticated_error())
 }
