@@ -108,6 +108,8 @@
 //! behind a button, a wizard stage, or a section that only renders for some records. The
 //! player shows the step once the element is visible and leaves it pending until then, so
 //! one route can carry steps for every state of the page.
+//! An anchor inside an `aria-busy="true"` region counts as not on screen, so a page that
+//! shows a placeholder arrangement while it loads can mark itself busy until it settles.
 //!
 //! **Prerequisites:** the same setup as [Author a spotlight step](#author-a-spotlight-step),
 //! with the `spotlight` id on the element that appears later.
