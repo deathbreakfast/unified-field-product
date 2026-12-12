@@ -16,7 +16,7 @@ use uf_help_macros::help_spotlight_step;
 pub fn WelcomeStartHereHelp() -> impl IntoView {
     view! {
         <p data-testid="help-step-welcome-start-here">
-            "Three things to do first. Hide the card any time; it also goes away once they're done."
+            "Three things to do first. Hide the card any time; it only shows on your first visit."
         </p>
     }
 }
