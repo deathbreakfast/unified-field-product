@@ -74,6 +74,7 @@ pub fn StartHereCard() -> impl IntoView {
         <WelcomeCard
             title="Start here".to_string()
             description="Three things to do first. You'll only see this card on your first visit.".to_string()
+            id="welcome-start-here-card"
             test_id="welcome-start-here"
             action=move || view! {
                 <Button

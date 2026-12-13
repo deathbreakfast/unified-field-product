@@ -179,7 +179,7 @@ pub fn KindsCard() -> impl IntoView {
     });
 
     view! {
-        <div data-testid="notification-prefs-kinds">
+        <div id="notification-prefs-kinds" data-testid="notification-prefs-kinds">
         <Card>
             <CardHeader>
                 <Subtitle2>"What you get"</Subtitle2>

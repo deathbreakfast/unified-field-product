@@ -60,7 +60,15 @@ pub fn WelcomePage() -> impl IntoView {
 
     view! {
         <ContentContainer data_testid="welcome-page">
-            <Flex vertical=true gap=FlexGap::Large full_width=true attr:data-layout=layout_name>
+            <Flex
+                vertical=true
+                gap=FlexGap::Large
+                full_width=true
+                attr:data-layout=layout_name
+                // Busy until the layout settles, so the help tour waits for the
+                // final arrangement instead of the returning placeholder.
+                attr:aria-busy=move || settled.get().is_none().then_some("true")
+            >
                 <Greeting layout=layout />
                 {move || match arrangement.get() {
                     (WelcomeLayoutKind::FirstVisit, false) => view! {
