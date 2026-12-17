@@ -96,6 +96,9 @@ async fn mint_sent_notification(
         now,
         Some(sender),
         None,
+        None,
+        None,
+        None,
     )
     .map_err(|err| {
         log::error!("e2e seed: build sent notification failed: {err}");
