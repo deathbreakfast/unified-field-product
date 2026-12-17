@@ -501,7 +501,8 @@ async function completeVisibleTour(page: import("@playwright/test").Page) {
     if ((await footer.count()) === 0) {
       break;
     }
-    await next.click({ force: true });
+    // Later steps can park the footer below the fold, where no scroll reaches it.
+    await next.dispatchEvent("click");
     try {
       await expect(footer).toHaveCount(0, { timeout: 2_000 });
       break;
