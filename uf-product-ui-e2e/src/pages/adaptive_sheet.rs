@@ -2,12 +2,13 @@
 #![allow(missing_docs)]
 
 use leptos::prelude::*;
-use uf_product::components::{Body1, Title3};
+use uf_product::components::{Body1, DialogSize, Title3};
 use uf_product::primitives::{Button, ButtonAppearance, DrawerSize, Flex, FlexGap, Input};
 use uf_product::AdaptiveSheet;
 
-/// Three sheets sharing one confirm counter: Full with a caller-owned input,
-/// Small, and an info-only sheet with a single action.
+/// Three sheets sharing one confirm counter: Full with a caller-owned input
+/// and a large dialog, Small, and an info-only sheet with a single action at
+/// the default dialog width.
 #[component]
 pub fn AdaptiveSheetPage() -> impl IntoView {
     let full_open = RwSignal::new(false);
@@ -62,6 +63,7 @@ pub fn AdaptiveSheetPage() -> impl IntoView {
                 open=full_open
                 title=|| "Demo sheet"
                 testid="demo-sheet"
+                dialog_size=DialogSize::Large
                 actions=move || {
                     view! {
                         <Button
