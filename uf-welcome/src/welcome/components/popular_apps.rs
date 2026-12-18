@@ -1,46 +1,65 @@
-//! Popular apps across the fleet (Spectra-backed).
+//! Popular on {site}: the most visited apps, counted across everyone.
 
 use leptos::prelude::*;
-use leptos::tachys::view::any_view::IntoAny;
-use leptos_router::components::A;
-use uf_product::primitives::{Button, ButtonAppearance};
+use uf_product::components::{Body1, Caption1, List, ListItem};
+use uf_product::primitives::{Flex, FlexAlign, FlexGap, Link};
 
-use crate::welcome::server::get_popular_apps;
-
-use super::app_links_body::AppLinksBody;
+use super::app_links_body::{app_avatar, CardError, CardSkeleton, RowShape};
+use super::state::{Load, WelcomeData};
 use super::WelcomeCard;
 
-/// Popular apps card body.
-#[component]
-pub fn PopularAppsCardBody() -> impl IntoView {
-    let links = Resource::new(|| (), |()| async move { get_popular_apps().await });
-    view! {
-        <div data-testid="popular-apps-card">
-            <AppLinksBody
-                links=links
-                empty_message="No popular apps yet."
-                error_label="Failed to load popular apps"
-            />
-        </div>
-    }
-}
-
-/// Popular apps card for the welcome page.
+/// The Popular card.
 #[component]
 pub fn PopularAppsCard() -> impl IntoView {
+    let data = WelcomeData::use_context();
     view! {
-        <div id="welcome-popular-apps-card">
-            <WelcomeCard
-                title="Popular"
-                subtitle="Most visited across this host"
-                footer=move || view! {
-                    <A href="/apps" attr:style="text-decoration: none;">
-                        <Button appearance=ButtonAppearance::Secondary>"View all apps"</Button>
-                    </A>
-                }.into_any()
-            >
-                <PopularAppsCardBody />
-            </WelcomeCard>
-        </div>
+        <WelcomeCard
+            title=Signal::derive(move || format!("Popular on {}", data.site_name()))
+            id="welcome-popular-apps-card"
+            test_id="popular-apps-card"
+            footer=|| view! {
+                <Caption1>
+                    "Counted from everyone's visits over 30 days. Nobody's own visits are shown."
+                </Caption1>
+            }
+        >
+            {move || match data.popular.data.get() {
+                Load::Loading => view! {
+                    <CardSkeleton shape=RowShape::OneLine test_id="popular-apps-loading" />
+                }
+                .into_any(),
+                Load::Failed => view! {
+                    <CardError
+                        what="popular apps"
+                        on_retry=Callback::new(move |()| data.popular.retry())
+                        test_id="popular-apps-error"
+                    />
+                }
+                .into_any(),
+                Load::Ready(apps) if apps.is_empty() => view! {
+                    <div data-testid="popular-apps-empty">
+                        <Body1>"No visits counted yet."</Body1>
+                    </div>
+                }
+                .into_any(),
+                Load::Ready(apps) => view! {
+                    <List>
+                        {apps.into_iter().map(|app| {
+                            let test_id = format!("app-link-{}", app.app_id);
+                            let avatar = app_avatar(&app.app_id, &app.label, 24);
+                            view! {
+                                <ListItem attr:data-testid=test_id>
+                                    <Flex align=FlexAlign::Center gap=FlexGap::Medium>
+                                        {avatar}
+                                        <Link href=app.link>{app.label}</Link>
+                                    </Flex>
+                                </ListItem>
+                            }
+                        }).collect_view()}
+                    </List>
+                }
+                .into_any(),
+            }}
+        </WelcomeCard>
     }
 }

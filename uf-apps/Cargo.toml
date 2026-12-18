@@ -28,6 +28,8 @@ uf-integrations = { workspace = true, default-features = false }
 uf-help = { workspace = true, default-features = false }
 uf-help-macros = { workspace = true }
 orbital-macros = { workspace = true }
+orbital-core-components = { workspace = true }
+uf-welcome = { workspace = true, default-features = false }
 uf-product-macros = { workspace = true }
 orbital-paging = { workspace = true }
 # Force crc32fast 1.5.0 through the hydrate/dylint graph (see workspace pin).
@@ -45,7 +47,7 @@ required-features = ["ssr"]
 # hosts that intentionally ship a single WASM (e.g. uf-product-ui-e2e).
 default = ["lazy-routes"]
 lazy-routes = []
-hydrate = ["leptos/hydrate", "uf-integrations/hydrate", "uf-help/hydrate"]
+hydrate = ["leptos/hydrate", "uf-integrations/hydrate", "uf-help/hydrate", "uf-welcome/hydrate"]
 ssr = [
     "leptos/ssr",
     "leptos_meta/ssr",
@@ -54,4 +56,5 @@ ssr = [
     "uf-product/ssr",
     "uf-integrations/ssr",
     "uf-help/ssr",
+    "uf-welcome/ssr",
     "dep:tokio"]

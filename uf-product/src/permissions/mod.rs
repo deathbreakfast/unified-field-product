@@ -13,6 +13,9 @@
 //! | Group permissions into domains | [`PermissionDomainSpec`], [`PermissionSpec`] |
 //! | Enum → canonical string names | [`PermissionEnum`] |
 //! | Macro / registry lookup of an app's manifest | [`AppPermissionManifestProvider`] |
+//! | Ask for a permission or group in place | [`PermissionRequestDialog`], [`PermissionRequestPort`] |
+//! | Show that a request went out | [`RequestSentNotice`] |
+//! | Open the dialog from a link (`?request=1&for=`) | [`wants_request_dialog`], [`requested_for_handle`] |
 //!
 //! # Example
 //!
@@ -87,8 +90,16 @@
 //! Sensitive mutations that need a recent TOTP check use `require_step_up`
 //! (or `step_up` on `#[uf_product_macros::server]`). lepton-auth opens the
 //! session sudo window; this module only reads it.
+//!
+//! # Asking for access
+//!
+//! [`PermissionRequestDialog`] asks for a permission or a group, for the reader or one of
+//! their service users, without leaving the page. The host implements
+//! [`PermissionRequestPort`] over its own server functions, so the dialog never depends on
+//! the permission store; see the dialog's docs for a port and a mounted example.
 
 mod backend;
+mod request_dialog;
 #[cfg(feature = "ssr")]
 mod step_up;
 
@@ -99,6 +110,11 @@ pub use backend::{
 };
 
 pub use backend::check_permission_by_name;
+pub use request_dialog::{
+    request_goes_to_caption, requested_for_handle, wants_request_dialog, PermissionRequestDialog,
+    PermissionRequestDraft, PermissionRequestPort, PermissionRequestTarget,
+    PermissionRequestTargetKind, PortFuture, RequestSentNotice, ServiceUserChoice,
+};
 
 #[cfg(feature = "ssr")]
 pub use step_up::{

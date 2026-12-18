@@ -218,6 +218,8 @@ pub use github::{
     UF_HELP_GITHUB_TOKEN_ENV,
 };
 pub use report::{HelpReportDialog, HelpReportKind};
+#[cfg(feature = "ssr")]
+pub use repository::set_host_repository;
 pub use repository::{parse_github_owner_repo, resolve_help_repository};
 pub use server::{
     help_list_visits_for_route, help_mark_steps_seen, help_pending_steps_for_route,

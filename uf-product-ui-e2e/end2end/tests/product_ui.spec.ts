@@ -27,23 +27,39 @@ async function expectAppBarSingleRow(page: Page, testIds: string[]) {
 }
 
 test.describe("pw-shell", () => {
-  test("pw-shell-layout-default-closed-happy", async ({ page }) => {
+  test("pw-shell-layout-default-open-wide-happy", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto("/");
     await expect(page.getByTestId("unified-field-shell-layout")).toBeVisible({
       timeout: 60_000,
     });
     await waitForHydrated(page);
     await expect(page.getByTestId("shell-chrome-home")).toBeVisible();
-    // Sidebar starts closed (Auto); left nav exists in DOM but drawer should not be forced open.
-    await expect(page.getByTestId("shell-chrome-left-nav")).toBeAttached();
+    await expect(page.getByTestId("shell-chrome-left-nav")).toBeVisible();
   });
 
-  test("pw-shell-sidebar-toggle-happy", async ({ page }) => {
+  test("pw-shell-layout-default-closed-narrow-sad", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
     await expect(page.getByTestId("unified-field-shell-layout")).toBeVisible({
       timeout: 60_000,
     });
     await waitForHydrated(page);
+    await expect(page.getByTestId("shell-chrome-home")).toBeVisible();
+    // The left nav stays in the DOM, but no drawer opens on load.
+    await expect(page.getByTestId("shell-chrome-left-nav")).toBeHidden();
+  });
+
+  test("pw-shell-sidebar-toggle-happy", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/");
+    await expect(page.getByTestId("unified-field-shell-layout")).toBeVisible({
+      timeout: 60_000,
+    });
+    await waitForHydrated(page);
+    await expect(page.getByTestId("shell-chrome-left-nav")).toBeVisible();
+    await page.getByRole("button", { name: /collapse navigation/i }).click();
+    await expect(page.getByTestId("shell-chrome-left-nav")).toBeHidden();
     await page.getByRole("button", { name: /expand navigation/i }).click();
     await expect(page.getByTestId("shell-chrome-left-nav")).toBeVisible();
   });
@@ -57,7 +73,6 @@ test.describe("pw-shell", () => {
       timeout: 60_000,
     });
     await waitForHydrated(page);
-    await page.getByRole("button", { name: /expand navigation/i }).click();
     await expect(page.getByTestId("shell-chrome-left-nav")).toBeVisible();
     await page.getByTestId("nav-apps").click();
     await expect(page).toHaveURL(/\/apps$/);
@@ -429,6 +444,26 @@ test.describe("pw-pages", () => {
     });
   });
 
+  test("pw-app-bar-back-link-narrow-happy", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/coming-soon");
+    await waitForHydrated(page);
+    const back = page.getByTestId("app-bar-back-link");
+    await expect(back).toBeVisible({ timeout: 60_000 });
+    await expect(back).toContainText("Back to Home");
+  });
+
+  test("pw-app-bar-breadcrumbs-wide-happy", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/coming-soon");
+    await waitForHydrated(page);
+    await expect(page.getByTestId("unified-field-coming-soon-page")).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(page.getByTestId("app-bar-back-link")).toHaveCount(0);
+    await expect(page.getByTestId("app-bar")).toContainText("Coming soon");
+  });
+
   test("pw-not-found-page-happy", async ({ page }) => {
     await page.goto("/404");
     await waitForHydrated(page);
@@ -465,7 +500,7 @@ test.describe("pw-auth-gates", () => {
   });
 
   test("pw-welcome-authenticated-happy", async ({ page }) => {
-    // Unique viewer with no seeded events → validating empty usage cards.
+    // Fresh member: no recent pages, nothing featured, nothing pinned.
     await seedAuth(page, "authenticated_verified", {
       usage_viewer: "e2e-welcome-empty",
     });
@@ -477,20 +512,15 @@ test.describe("pw-auth-gates", () => {
       "authenticated_verified",
     );
     await expect(page.getByTestId("welcome-page")).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByTestId("featured-apps-card")).toBeVisible();
-    await expect(page.getByTestId("recent-apps-card")).toBeVisible();
-    await expect(page.getByTestId("my-most-used-card")).toBeVisible();
+    await expect(page.locator("[data-layout]")).toHaveAttribute("data-layout", "first-visit", {
+      timeout: 60_000,
+    });
+    await expect(page.getByTestId("welcome-start-here")).toBeVisible();
+    await expect(page.getByTestId("welcome-pinned-empty")).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId("popular-apps-card")).toBeVisible();
-    await expect(
-      page.getByTestId("featured-apps-card").getByTestId("app-links-empty"),
-    ).toContainText("No featured apps yet.");
-    await expect(
-      page.getByTestId("recent-apps-card").getByTestId("app-links-empty"),
-    ).toContainText("Nothing yet. Visit an app to see it here.");
-    await expect(
-      page.getByTestId("my-most-used-card").getByTestId("app-links-empty"),
-    ).toContainText("No usage yet. Open a few apps and check back.");
-    // Popular is fleet-wide; do not assert empty here (other scenarios may have seeded).
+    // Members never see an empty Featured card.
+    await expect(page.getByTestId("featured-apps-card")).toHaveCount(0);
+    await expect(page.getByTestId("recent-pages-card")).toHaveCount(0);
     await expect(page.getByText("Useful links", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Tips", { exact: true })).toHaveCount(0);
   });
@@ -504,7 +534,7 @@ test.describe("pw-auth-gates", () => {
         { app_id: "apps", age_secs: 40 },
         { app_id: "welcome", age_secs: 20 },
         { app_id: "apps", age_secs: 10 },
-        // Other viewer — must not appear in Recent / My most used.
+        // Other viewer: counts toward Popular, never toward this viewer's recents.
         { app_id: "help", viewer_key: "other-user", age_secs: 5 },
       ],
     });
@@ -517,20 +547,11 @@ test.describe("pw-auth-gates", () => {
     await waitForHydrated(page);
     await expect(page.getByTestId("welcome-page")).toBeVisible({ timeout: 60_000 });
 
-    const recent = page.getByTestId("recent-apps-card");
-    await expect(recent.getByTestId("app-links-list")).toBeVisible({ timeout: 60_000 });
-    await expect(recent.getByTestId("app-link-welcome")).toBeVisible();
-    await expect(recent.getByTestId("app-link-apps")).toBeVisible();
-    await expect(recent.getByTestId("app-link-help")).toHaveCount(0);
-
-    const mine = page.getByTestId("my-most-used-card");
-    await expect(mine.getByTestId("app-link-apps")).toBeVisible();
-    await expect(mine.getByTestId("app-link-help")).toHaveCount(0);
-
     const popular = page.getByTestId("popular-apps-card");
-    await expect(popular.getByTestId("app-link-apps")).toBeVisible();
+    await expect(popular.getByTestId("app-link-apps")).toBeVisible({ timeout: 60_000 });
     // Fleet popular may include other viewers' apps.
     await expect(popular.getByTestId("app-link-help")).toBeVisible();
+    await expect(popular).toContainText("Nobody's own visits are shown.");
   });
 
   test("pw-welcome-usage-emit-fetch-happy", async ({ page }) => {
@@ -543,19 +564,16 @@ test.describe("pw-auth-gates", () => {
     await expect(page.getByTestId("apps-index-page")).toBeVisible({
       timeout: 60_000,
     });
-    // PageViewTracker records /apps after hydrate; then welcome reads Spectra.
+    // PageViewTracker saves /apps as the last page in Apps; Welcome lists it.
     await page.goto("/welcome", { waitUntil: "domcontentloaded" });
     await waitForHydrated(page);
     await expect(page.getByTestId("welcome-page")).toBeVisible({ timeout: 60_000 });
 
-    const recent = page.getByTestId("recent-apps-card");
-    await expect(recent.getByTestId("app-link-apps")).toBeVisible({
+    const recent = page.getByTestId("recent-pages-card");
+    await expect(recent.getByTestId("recent-page-apps")).toBeVisible({
       timeout: 60_000,
     });
-    const mine = page.getByTestId("my-most-used-card");
-    await expect(mine.getByTestId("app-link-apps")).toBeVisible({
-      timeout: 60_000,
-    });
+    await expect(page.locator("[data-layout]")).toHaveAttribute("data-layout", "returning");
   });
 
   test("pw-welcome-admin-unauthenticated-sad", async ({ page }) => {
@@ -564,107 +582,6 @@ test.describe("pw-auth-gates", () => {
     await waitForHydrated(page);
     await expect(page.getByTestId("auth-required-empty-state")).toBeAttached();
     await expect(page.getByRole("dialog")).toBeVisible({ timeout: 60_000 });
-  });
-
-  test("pw-welcome-admin-denied-sad", async ({ page }) => {
-    await seedAuth(page, "authenticated_verified");
-    await page.goto("/welcome/admin");
-    await waitForHydrated(page);
-    await expect(page.getByTestId("welcome-admin-page")).toBeVisible({
-      timeout: 60_000,
-    });
-    await expect(page.getByTestId("welcome-admin-denied")).toBeVisible({
-      timeout: 60_000,
-    });
-    await expect(page.getByTestId("welcome-admin-denied")).toContainText(
-      "WelcomeAdmin permission is required",
-    );
-  });
-
-  test("pw-welcome-admin-featured-crud-happy", async ({ page }) => {
-    await seedAuth(page, "authenticated_verified", {
-      usage_viewer: "e2e-welcome-admin-crud",
-      welcome_admin: true,
-    });
-    await page.goto("/welcome/admin");
-    await waitForHydrated(page);
-    await expect(page.getByTestId("welcome-admin-page")).toBeVisible({
-      timeout: 60_000,
-    });
-    await expect(page.getByTestId("welcome-admin-denied")).toHaveCount(0);
-
-    await page.locator('select').selectOption("apps");
-    await page.getByTestId("add-featured-app").getByRole("button").click();
-    await expect(page.getByTestId("featured-admin-row-apps")).toBeVisible({
-      timeout: 60_000,
-    });
-
-    await page.locator('select').selectOption("welcome");
-    await page.getByTestId("add-featured-app").getByRole("button").click();
-    await expect(page.getByTestId("featured-admin-row-welcome")).toBeVisible({
-      timeout: 60_000,
-    });
-
-    await page.goto("/welcome");
-    await waitForHydrated(page);
-    const featured = page.getByTestId("featured-apps-card");
-    await expect(featured.getByTestId("app-link-apps")).toBeVisible({
-      timeout: 60_000,
-    });
-    await expect(featured.getByTestId("app-link-welcome")).toBeVisible();
-
-    await page.goto("/welcome/admin");
-    await waitForHydrated(page);
-    const appsRow = page.getByTestId("featured-admin-row-apps");
-    await appsRow.getByTestId("featured-admin-move-down").getByRole("button").click();
-    // After move down, welcome should be first in the admin list DOM order.
-    const rows = page.locator("[data-testid^='featured-admin-row-']");
-    await expect(rows.nth(0)).toHaveAttribute(
-      "data-testid",
-      "featured-admin-row-welcome",
-      { timeout: 60_000 },
-    );
-    await expect(rows.nth(1)).toHaveAttribute(
-      "data-testid",
-      "featured-admin-row-apps",
-    );
-
-    await page.goto("/welcome");
-    await waitForHydrated(page);
-    const featuredAfter = page.getByTestId("featured-apps-card");
-    const featuredLinks = featuredAfter.locator("[data-testid^='app-link-']");
-    await expect(featuredLinks.nth(0)).toHaveAttribute(
-      "data-testid",
-      "app-link-welcome",
-      { timeout: 60_000 },
-    );
-    await expect(featuredLinks.nth(1)).toHaveAttribute(
-      "data-testid",
-      "app-link-apps",
-    );
-
-    await page.goto("/welcome/admin");
-    await waitForHydrated(page);
-    await page
-      .getByTestId("featured-admin-row-apps")
-      .getByTestId("featured-admin-remove")
-      .getByRole("button")
-      .click();
-    await page
-      .getByTestId("featured-admin-row-welcome")
-      .getByTestId("featured-admin-remove")
-      .getByRole("button")
-      .click();
-    await expect(page.getByTestId("featured-admin-row-apps")).toHaveCount(0, {
-      timeout: 60_000,
-    });
-    await expect(page.getByTestId("featured-admin-row-welcome")).toHaveCount(0);
-
-    await page.goto("/welcome");
-    await waitForHydrated(page);
-    await expect(
-      page.getByTestId("featured-apps-card").getByTestId("app-links-empty"),
-    ).toContainText("No featured apps yet.");
   });
 
   test("pw-auth-gate-unverified-email-sad", async ({ page }) => {
@@ -760,7 +677,17 @@ test.describe("pw-apps", () => {
     await expect(page.getByTestId("app-detail-page")).toBeVisible({
       timeout: 60_000,
     });
-    await expect(page.getByText("App not found.")).toHaveCount(0);
+    await expect(page.getByTestId("app-detail-not-found")).toHaveCount(0);
+
+    // The app bar trail reads Apps (a link back to the directory), then the app.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const bar = page.getByTestId("app-bar");
+    // This app is itself called Apps: the current crumb is its name, no href.
+    const current = bar.locator('[aria-current="page"]');
+    await expect(current).toHaveText("Apps", { timeout: 30_000 });
+    await expect(current).not.toHaveAttribute("href", /.*/);
+    await expect(bar.locator('a[href="/apps"]')).toHaveText("Apps");
+    await expect(page.getByRole("button", { name: /back to apps/i })).toHaveCount(0);
   });
 
   test("pw-apps-detail-overview-links-happy", async ({ page }) => {
@@ -830,9 +757,11 @@ test.describe("pw-apps", () => {
     await expect(page.getByTestId("app-detail-page")).toBeVisible({
       timeout: 60_000,
     });
-    await expect(page.getByText("App not found.")).toBeVisible({
-      timeout: 30_000,
-    });
+    const notFound = page.getByTestId("app-detail-not-found");
+    await expect(notFound).toBeVisible({ timeout: 30_000 });
+    await expect(notFound).toContainText("No app called zz-no-such-app");
+    await notFound.getByTestId("app-detail-browse-apps").click();
+    await expect(page).toHaveURL(/\/apps\/?$/, { timeout: 30_000 });
   });
 
   test("pw-apps-detail-extension-slot-renders-happy", async ({ page }) => {
@@ -869,9 +798,9 @@ test.describe("pw-apps", () => {
     await expect(page.getByTestId("app-detail-page")).toBeVisible({
       timeout: 60_000,
     });
-    await expect(page.getByText("App not found.")).toBeVisible({
-      timeout: 30_000,
-    });
+    const notFound = page.getByTestId("app-detail-not-found");
+    await expect(notFound).toBeVisible({ timeout: 30_000 });
+    await expect(notFound).toContainText("No app called zz-no-such-app");
     await expect(page.getByTestId("uf-app-detail-extension-probe")).toHaveCount(0);
   });
 });

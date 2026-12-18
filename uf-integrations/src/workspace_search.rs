@@ -36,6 +36,12 @@ fn group_by_kind(hits: &[WorkspaceSearchHit]) -> Vec<(String, Vec<WorkspaceSearc
     groups
 }
 
+/// Whether an answer fetched for `asked` still matches the search box (`current`).
+/// A slower answer for an older query must not overwrite the newer one.
+fn answer_is_current(asked: &str, current: &str) -> bool {
+    asked == current.trim()
+}
+
 /// Desktop Combobox over the per-user workspace content index.
 #[component]
 pub fn WorkspaceSearch() -> impl IntoView {
@@ -64,7 +70,11 @@ pub fn WorkspaceSearch() -> impl IntoView {
             return;
         }
         leptos::task::spawn_local_scoped(async move {
-            match query_workspace_search(trimmed, 20).await {
+            let result = query_workspace_search(trimmed.clone(), 20).await;
+            if !answer_is_current(&trimmed, &query.get_untracked()) {
+                return;
+            }
+            match result {
                 Ok(rows) => hits.set(rows),
                 Err(_) => hits.set(Vec::new()),
             }
@@ -321,6 +331,14 @@ mod tests {
             kind: kind.into(),
             link: format!("/{id}"),
         }
+    }
+
+    #[test]
+    fn answer_is_current_only_for_the_query_in_the_box() {
+        assert!(answer_is_current("ali", "ali"));
+        assert!(answer_is_current("ali", "  ali "));
+        assert!(!answer_is_current("a", "ali"));
+        assert!(!answer_is_current("ali", ""));
     }
 
     #[test]
