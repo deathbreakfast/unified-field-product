@@ -9,11 +9,7 @@ use crate::primitives::{AvatarColor, Badge, BadgeAppearance, BadgeSize};
 /// "A", "A and B", "A, B and C".
 #[must_use]
 pub fn join_names(names: &[String]) -> String {
-    match names {
-        [] => String::new(),
-        [one] => one.clone(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
-    }
+    crate::permissions::join_names(names)
 }
 
 /// "Sent at 14:02 UTC to Chronon admins", from unix seconds.
