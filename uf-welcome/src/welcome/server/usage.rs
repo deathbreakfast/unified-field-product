@@ -20,11 +20,12 @@ pub struct RecentPageDto {
 }
 
 #[cfg(feature = "ssr")]
-fn map_usage(links: Vec<uf_product::telemetry::usage::UsageAppLink>) -> Vec<AppLinkDto> {
-    links
-        .into_iter()
-        .map(|a| {
-            super::featured::app_link_for_id(&a.app_id).unwrap_or(AppLinkDto {
+async fn map_usage(links: Vec<uf_product::telemetry::usage::UsageAppLink>) -> Vec<AppLinkDto> {
+    let mut out = Vec::with_capacity(links.len());
+    for a in links {
+        let link = match super::featured::app_link_for_id(&a.app_id).await {
+            Some(link) => link,
+            None => AppLinkDto {
                 app_id: a.app_id,
                 label: a.label,
                 link: a.link,
@@ -32,23 +33,26 @@ fn map_usage(links: Vec<uf_product::telemetry::usage::UsageAppLink>) -> Vec<AppL
                 description: String::new(),
                 brand_seed: None,
                 can_open: true,
-            })
-        })
-        .collect()
+            },
+        };
+        out.push(link);
+    }
+    out
 }
 
 /// Map a usage query result for the page: a failed query is an error, never
 /// an empty list.
 #[cfg(feature = "ssr")]
-fn map_usage_result(
+async fn map_usage_result(
     result: Result<
         Vec<uf_product::telemetry::usage::UsageAppLink>,
         uf_product::telemetry::usage::UsageQueryError,
     >,
 ) -> Result<Vec<AppLinkDto>, ServerFnError> {
-    result
-        .map(map_usage)
-        .map_err(|e| ServerFnError::new(e.to_string()))
+    match result {
+        Ok(links) => Ok(map_usage(links).await),
+        Err(e) => Err(ServerFnError::new(e.to_string())),
+    }
 }
 
 #[cfg(feature = "ssr")]
@@ -88,6 +92,7 @@ pub async fn get_recent_apps() -> Result<Vec<AppLinkDto>, ServerFnError> {
         map_usage_result(
             recent_apps_for_viewer_on(router.as_ref(), &uid, &UsageQueryOptions::default()).await,
         )
+        .await
     }
     #[cfg(not(feature = "ssr"))]
     {
@@ -118,6 +123,7 @@ pub async fn get_popular_apps() -> Result<Vec<AppLinkDto>, ServerFnError> {
         }
         let router = usage_router()?;
         map_usage_result(popular_apps_on(router.as_ref(), &UsageQueryOptions::default()).await)
+            .await
     }
     #[cfg(not(feature = "ssr"))]
     {
@@ -153,17 +159,18 @@ pub async fn get_recent_pages() -> Result<Vec<RecentPageDto>, ServerFnError> {
         )
         .await
         .map_err(|e| ServerFnError::new(e.to_string()))?;
-        Ok(rows
-            .into_iter()
-            .filter_map(|row| {
-                super::featured::app_link_for_id(&row.app_id).map(|app| RecentPageDto {
+        let mut pages = Vec::with_capacity(rows.len());
+        for row in rows {
+            if let Some(app) = super::featured::app_link_for_id(&row.app_id).await {
+                pages.push(RecentPageDto {
                     app,
                     title: row.title,
                     route: row.route,
                     viewed_at: row.viewed_at.to_rfc3339(),
-                })
-            })
-            .collect())
+                });
+            }
+        }
+        Ok(pages)
     }
     #[cfg(not(feature = "ssr"))]
     {
@@ -198,22 +205,24 @@ mod tests {
     use super::*;
     use uf_product::telemetry::usage::{UsageAppLink, UsageQueryError};
 
-    #[test]
-    fn failed_usage_query_is_an_error_sad() {
+    #[tokio::test]
+    async fn failed_usage_query_is_an_error_sad() {
         let err = map_usage_result(Err(UsageQueryError::QueryFailed {
             cause: "backend timeout".into(),
         }))
+        .await
         .expect_err("query failure must not become an empty list");
         assert!(err.to_string().contains("backend timeout"));
     }
 
-    #[test]
-    fn usage_links_keep_unregistered_apps_with_fallbacks() {
+    #[tokio::test]
+    async fn usage_links_keep_unregistered_apps_with_fallbacks() {
         let got = map_usage_result(Ok(vec![UsageAppLink {
             app_id: "not-registered-xyz".into(),
             label: "Fallback".into(),
             link: "/fallback".into(),
         }]))
+        .await
         .expect("ok");
         assert_eq!(got.len(), 1);
         assert_eq!(got[0].label, "Fallback");

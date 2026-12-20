@@ -38,6 +38,29 @@
 //! ```
 //!
 //! Runnable host: `uf-product/examples/auth_shell_host`.
+//!
+//! # Retention
+//!
+//! Each `uf_apps_page_view_log` row carries the viewer's `viewer_key` and the
+//! path they opened, so hosts keep it for [`PAGE_VIEW_LOG_RETENTION_DAYS`]
+//! (30) and no longer. Welcome's recent pages live in Valence
+//! ([`recent_pages`]), so this table isn't needed past that window. Add the
+//! table to the host's Spectra `RetentionConfig::table_days`:
+//!
+//! ```rust,ignore
+//! use uf_product::telemetry::{PAGE_VIEW_LOG_RETENTION_DAYS, PAGE_VIEW_LOG_TABLE};
+//!
+//! let mut config = spectra_runtime::RetentionConfig::default();
+//! config
+//!     .table_days
+//!     .insert(PAGE_VIEW_LOG_TABLE.to_owned(), PAGE_VIEW_LOG_RETENTION_DAYS);
+//! ```
+
+/// Spectra event table that records main-shell page views.
+pub const PAGE_VIEW_LOG_TABLE: &str = "uf_apps_page_view_log";
+
+/// Days a host keeps [`PAGE_VIEW_LOG_TABLE`] rows before its retention prune deletes them.
+pub const PAGE_VIEW_LOG_RETENTION_DAYS: u32 = 30;
 
 #[cfg(any(feature = "ssr", feature = "hydrate"))]
 pub mod appearance_controller;

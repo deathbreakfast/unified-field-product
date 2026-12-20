@@ -118,6 +118,7 @@ pub fn expand_uf_app(input: TokenStream) -> TokenStream {
     let mut crate_name = None;
     let mut navigation = None;
     let mut kind = None;
+    let mut route_permission = None;
 
     for field in &app_def.fields {
         match field.name.to_string().as_str() {
@@ -137,6 +138,7 @@ pub fn expand_uf_app(input: TokenStream) -> TokenStream {
             "repository" => repository = Some(&field.value),
             "crate_name" => crate_name = Some(&field.value),
             "kind" => kind = Some(&field.value),
+            "route_permission" => route_permission = Some(&field.value),
             _ => {
                 return syn::Error::new_spanned(
                     &field.name,
@@ -264,6 +266,11 @@ pub fn expand_uf_app(input: TokenStream) -> TokenStream {
         |crate_expr| quote! { Some(#crate_expr) },
     );
 
+    let route_permission_expr = route_permission.map_or_else(
+        || quote! { None },
+        |permission_expr| quote! { Some(#permission_expr) },
+    );
+
     let kind_expr = kind.map_or_else(
         || quote! { ::uf_product::routes::AppKind::WebApp },
         |kind_expr| quote! { #kind_expr },
@@ -375,6 +382,7 @@ pub fn expand_uf_app(input: TokenStream) -> TokenStream {
                 crate_name: #crate_name_expr,
                 brand_seed: #brand_seed_expr,
                 permission_manifest: #permission_manifest_expr,
+                route_permission: #route_permission_expr,
             }
         }
     };
@@ -442,6 +450,37 @@ mod tests {
         assert!(
             out.contains("kind : :: uf_product :: routes :: AppKind :: Worker"),
             "expected explicit kind: {out}"
+        );
+    }
+
+    #[test]
+    fn uf_app_route_permission_defaults_to_none_happy_path() {
+        let out = expand_str(quote! {
+            name: "Welcome",
+            id: "welcome",
+            description: "Welcome",
+            icon: "👋",
+            version: "0.1.0",
+        });
+        assert!(
+            out.contains("route_permission : None"),
+            "expected no route permission: {out}"
+        );
+    }
+
+    #[test]
+    fn uf_app_route_permission_passes_declared_name_happy_path() {
+        let out = expand_str(quote! {
+            name: "Ledger",
+            id: "ledger",
+            description: "Ledger",
+            icon: "x",
+            version: "0.1.0",
+            route_permission: "ledger.open",
+        });
+        assert!(
+            out.contains("route_permission : Some (\"ledger.open\")"),
+            "expected declared route permission: {out}"
         );
     }
 

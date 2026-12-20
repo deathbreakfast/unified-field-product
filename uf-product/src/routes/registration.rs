@@ -95,6 +95,13 @@ pub struct AppRegistration {
 
     /// Optional app-declared permission manifest used for startup synchronization.
     pub permission_manifest: Option<fn() -> &'static crate::permissions::AppPermissionManifest>,
+
+    /// Permission a viewer needs to open the app, such as `"ledger.open"`.
+    ///
+    /// Welcome checks it with [`crate::permissions::has_permission`] and shows
+    /// "No access" with Request access when the viewer lacks it. `None` means
+    /// anyone who can reach the shell may open the app.
+    pub route_permission: Option<&'static str>,
 }
 
 crate::inventory::collect!(AppRegistration);
