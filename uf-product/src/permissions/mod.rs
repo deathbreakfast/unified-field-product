@@ -110,6 +110,7 @@ pub use backend::{
 };
 
 pub use backend::check_permission_by_name;
+pub(crate) use request_dialog::join_names;
 pub use request_dialog::{
     request_goes_to_caption, requested_for_handle, wants_request_dialog, PermissionRequestDialog,
     PermissionRequestDraft, PermissionRequestPort, PermissionRequestTarget,

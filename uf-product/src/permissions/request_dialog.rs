@@ -18,7 +18,6 @@ use leptos::task::spawn_local_scoped;
 use leptos_router::params::ParamsMap;
 use serde::{Deserialize, Serialize};
 
-use crate::access::parts::join_names;
 use crate::components::{Body1, Caption1, SelectOption};
 use crate::primitives::{
     Badge, BadgeAppearance, Button, ButtonAppearance, Dialog, DialogActions, DialogBody,
@@ -142,6 +141,16 @@ fn initial_choice(
             None => (String::new(), Some(handle.to_string())),
         },
         None => (String::new(), None),
+    }
+}
+
+/// "A", "A and B", "A, B and C". Lives here, not in `access`, which needs `ssr` or `hydrate`.
+#[must_use]
+pub(crate) fn join_names(names: &[String]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
     }
 }
 
