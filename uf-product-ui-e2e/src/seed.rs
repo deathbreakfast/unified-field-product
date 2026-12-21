@@ -136,6 +136,12 @@ async fn seed_welcome_admin_profile() -> Result<(), StatusCode> {
         now,
         now,
         None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
     )
     .map_err(|err| {
         log::error!("e2e seed: build welcome admin profile failed: {err}");
@@ -164,6 +170,12 @@ async fn seed_sender(system: &valence::Valence, sender_name: &str) -> Result<Rec
         sender_name.to_string(),
         now,
         now,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
         None,
     )
     .map_err(|err| {

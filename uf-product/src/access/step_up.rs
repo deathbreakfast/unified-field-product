@@ -24,6 +24,7 @@ fn window_request() -> StepUpRequest {
         description: Some(
             "Enter the code from your authenticator app to change who has access.".to_string(),
         ),
+        action: None,
         policy: StepUpPolicy::Totp,
     }
 }
