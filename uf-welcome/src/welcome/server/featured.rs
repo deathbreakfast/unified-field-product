@@ -20,14 +20,29 @@ pub struct AppLinkDto {
     /// The app's brand seed (`#RRGGBB`) when its registration sets one.
     pub brand_seed: Option<String>,
     /// Whether the viewer may open the app. `false` shows "No access" with a
-    /// Request access action. Registrations do not declare a route permission
-    /// yet, so this is `true` for every app today.
+    /// Request access action. It comes from the registration's
+    /// [`uf_product::AppRegistration::route_permission`]; an app without one is
+    /// open to everyone.
     pub can_open: bool,
 }
 
-/// [`AppLinkDto`] filled from an app's registration.
+/// Whether the current viewer may open the app `reg` registers.
+///
+/// An app with no route permission is open to everyone. Otherwise the viewer
+/// needs that permission; a missing backend or a failed check counts as no.
 #[cfg(feature = "ssr")]
-pub(crate) fn app_link_from_registration(reg: &uf_product::AppRegistration) -> AppLinkDto {
+async fn viewer_can_open(reg: &uf_product::AppRegistration) -> bool {
+    match reg.route_permission {
+        Some(permission) => uf_product::permissions::has_permission(permission).await,
+        None => true,
+    }
+}
+
+/// [`AppLinkDto`] filled from an app's registration, with `can_open` checked
+/// for the current viewer.
+#[cfg(feature = "ssr")]
+pub(crate) async fn app_link_from_registration(reg: &uf_product::AppRegistration) -> AppLinkDto {
+    let can_open = viewer_can_open(reg).await;
     AppLinkDto {
         app_id: reg.id.to_string(),
         label: reg.name.to_string(),
@@ -35,18 +50,24 @@ pub(crate) fn app_link_from_registration(reg: &uf_product::AppRegistration) -> A
         icon: reg.icon.to_string(),
         description: reg.description.to_string(),
         brand_seed: reg.brand_seed.map(str::to_string),
-        can_open: true,
+        can_open,
     }
+}
+
+/// The registration for `app_id`, or `None` when this host has no such app.
+#[cfg(feature = "ssr")]
+pub(crate) fn registration_for_id(app_id: &str) -> Option<&'static uf_product::AppRegistration> {
+    uf_product::AppRegistry::auto_discover().get(app_id)
 }
 
 /// [`AppLinkDto`] for a registered `app_id`, or `None` when this host has no
 /// such app.
 #[cfg(feature = "ssr")]
-pub(crate) fn app_link_for_id(app_id: &str) -> Option<AppLinkDto> {
-    uf_product::AppRegistry::auto_discover()
-        .iter()
-        .find(|reg| reg.id == app_id)
-        .map(app_link_from_registration)
+pub(crate) async fn app_link_for_id(app_id: &str) -> Option<AppLinkDto> {
+    match registration_for_id(app_id) {
+        Some(reg) => Some(app_link_from_registration(reg).await),
+        None => None,
+    }
 }
 
 /// One selectable app for the featured admin picker.
@@ -129,10 +150,14 @@ fn map_featured_error(e: crate::welcome::featured::FeaturedError) -> ServerFnErr
 }
 
 #[cfg(feature = "ssr")]
-fn rows_to_dtos(rows: Vec<crate::welcome::featured::FeaturedAppRow>) -> Vec<AppLinkDto> {
-    rows.into_iter()
-        .filter_map(|row| app_link_for_id(&row.app_id))
-        .collect()
+async fn rows_to_dtos(rows: Vec<crate::welcome::featured::FeaturedAppRow>) -> Vec<AppLinkDto> {
+    let mut links = Vec::with_capacity(rows.len());
+    for row in rows {
+        if let Some(link) = app_link_for_id(&row.app_id).await {
+            links.push(link);
+        }
+    }
+    links
 }
 
 #[cfg(feature = "ssr")]
@@ -328,7 +353,7 @@ pub async fn get_featured_apps() -> Result<Vec<AppLinkDto>, ServerFnError> {
                 let rows = crate::welcome::featured::list(&valence)
                     .await
                     .map_err(map_featured_error)?;
-                return Ok(rows_to_dtos(rows));
+                return Ok(rows_to_dtos(rows).await);
             }
         }
 
@@ -340,7 +365,7 @@ pub async fn get_featured_apps() -> Result<Vec<AppLinkDto>, ServerFnError> {
             let rows = crate::welcome::featured::list(&valence)
                 .await
                 .map_err(map_featured_error)?;
-            return Ok(rows_to_dtos(rows));
+            return Ok(rows_to_dtos(rows).await);
         }
 
         Ok(Vec::new())
@@ -405,6 +430,7 @@ pub async fn add_featured_app(app_id: String, ordinal: i64) -> Result<AppLinkDto
             .map_err(map_featured_error)?;
         record_legacy_change(&valence, before).await;
         app_link_for_id(&row.app_id)
+            .await
             .ok_or_else(|| ServerFnError::new(format!("unknown app_id: {}", row.app_id)))
     }
     #[cfg(not(feature = "ssr"))]
@@ -647,5 +673,76 @@ pub async fn restore_featured(change_id: String) -> Result<FeaturedChangeDto, Se
     {
         let _ = change_id;
         Err(ServerFnError::new("ssr only"))
+    }
+}
+
+#[cfg(all(test, feature = "ssr"))]
+mod tests {
+    use std::sync::Arc;
+
+    use leptos::prelude::*;
+    use leptos::reactive::computed::ScopedFuture;
+    use uf_product::permissions::{provide_permission_backend, PermissionBackend};
+    use uf_product::{AppKind, AppRegistration};
+
+    use super::app_link_from_registration;
+
+    /// Grants exactly one permission name.
+    struct GrantsOnly(&'static str);
+
+    #[async_trait::async_trait]
+    impl PermissionBackend for GrantsOnly {
+        async fn has_permission(&self, permission_name: &str) -> Result<bool, ServerFnError> {
+            Ok(permission_name == self.0)
+        }
+    }
+
+    fn registration(route_permission: Option<&'static str>) -> AppRegistration {
+        AppRegistration {
+            id: "ledger",
+            name: "Ledger",
+            description: "Books",
+            icon: "📒",
+            route_path: "/ledger",
+            kind: AppKind::WebApp,
+            repository: None,
+            crate_name: None,
+            brand_seed: None,
+            permission_manifest: None,
+            route_permission,
+        }
+    }
+
+    /// `can_open` for `reg` as seen by a viewer who holds only `ledger.open`.
+    async fn can_open_with_ledger_grant(reg: AppRegistration) -> bool {
+        let owner = Owner::new();
+        let link = owner.with(|| {
+            provide_permission_backend(Arc::new(GrantsOnly("ledger.open")));
+            ScopedFuture::new(async move { app_link_from_registration(&reg).await })
+        });
+        link.await.can_open
+    }
+
+    #[tokio::test]
+    async fn can_open_is_false_without_the_route_permission_sad() {
+        assert!(!can_open_with_ledger_grant(registration(Some("ledger.admin"))).await);
+    }
+
+    #[tokio::test]
+    async fn can_open_is_true_with_the_route_permission_happy_path() {
+        assert!(can_open_with_ledger_grant(registration(Some("ledger.open"))).await);
+    }
+
+    #[tokio::test]
+    async fn can_open_is_true_when_no_route_permission_is_declared_happy_path() {
+        assert!(can_open_with_ledger_grant(registration(None)).await);
+    }
+
+    #[tokio::test]
+    async fn can_open_is_false_with_no_permission_backend_sad() {
+        let reg = registration(Some("ledger.open"));
+        let link = Owner::new()
+            .with(|| ScopedFuture::new(async move { app_link_from_registration(&reg).await }));
+        assert!(!link.await.can_open);
     }
 }

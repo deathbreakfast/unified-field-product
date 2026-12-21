@@ -28,6 +28,7 @@ uf_product::inventory::submit! {
         crate_name: None,
         brand_seed: None,
         permission_manifest: None,
+        route_permission: None,
     }
 }
 
@@ -43,6 +44,7 @@ uf_product::inventory::submit! {
         crate_name: None,
         brand_seed: Some("#225588"),
         permission_manifest: None,
+        route_permission: None,
     }
 }
 

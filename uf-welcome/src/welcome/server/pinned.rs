@@ -98,7 +98,7 @@ mod store {
         Ok(pins
             .into_iter()
             .map(|(_, app_id)| app_id)
-            .filter(|app_id| super::super::featured::app_link_for_id(app_id).is_some())
+            .filter(|app_id| super::super::featured::registration_for_id(app_id).is_some())
             .collect())
     }
 
@@ -110,7 +110,7 @@ mod store {
     /// [`PinnedError::Duplicate`] when it is already pinned, or
     /// [`PinnedError::Service`] when Valence fails.
     pub async fn pin(v: &Valence, user: &RecordId, app_id: &str) -> Result<(), PinnedError> {
-        if super::super::featured::app_link_for_id(app_id).is_none() {
+        if super::super::featured::registration_for_id(app_id).is_none() {
             return Err(PinnedError::UnknownApp(app_id.to_string()));
         }
         let existing = rows(v, user).await?;
@@ -213,10 +213,13 @@ pub async fn get_pinned_apps() -> Result<Vec<AppLinkDto>, ServerFnError> {
         let pins = list_pinned(&valence, &user)
             .await
             .map_err(map_pinned_error)?;
-        Ok(pins
-            .iter()
-            .filter_map(|app_id| super::featured::app_link_for_id(app_id))
-            .collect())
+        let mut links = Vec::with_capacity(pins.len());
+        for app_id in &pins {
+            if let Some(link) = super::featured::app_link_for_id(app_id).await {
+                links.push(link);
+            }
+        }
+        Ok(links)
     }
     #[cfg(not(feature = "ssr"))]
     {
@@ -301,10 +304,10 @@ pub async fn reorder_pinned_apps(app_ids: Vec<String>) -> Result<(), ServerFnErr
 pub async fn list_welcome_apps() -> Result<Vec<AppLinkDto>, ServerFnError> {
     #[cfg(feature = "ssr")]
     {
-        let mut apps: Vec<AppLinkDto> = uf_product::AppRegistry::auto_discover()
-            .iter()
-            .map(super::featured::app_link_from_registration)
-            .collect();
+        let mut apps = Vec::new();
+        for reg in uf_product::AppRegistry::auto_discover().iter() {
+            apps.push(super::featured::app_link_from_registration(reg).await);
+        }
         apps.sort_by(|a, b| a.label.cmp(&b.label));
         Ok(apps)
     }

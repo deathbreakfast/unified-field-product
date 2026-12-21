@@ -186,6 +186,7 @@ mod server;
 /// | `route_path` | yes | Primary prefix, e.g. `"/counter"` |
 /// | `permission_manifest` | no | Path to an `AppPermissionManifestProvider` |
 /// | `brand_seed` | no | Optional `#RRGGBB` override |
+/// | `route_permission` | no | Permission name, e.g. `"ledger.open"`, that Welcome checks to show "No access" to viewers without it. It doesn't guard routes; gate them and server functions yourself |
 /// | `navigation` | no | Array of `(label, path, icon_key, visibility)` string tuples; `visibility` is `"always"` or `"signed_in"`. Expands to `AppMetadata::navigation()` |
 /// | `permissions` | no | Accepted for forward compatibility; not expanded yet |
 ///
