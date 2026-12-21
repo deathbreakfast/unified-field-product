@@ -6141,7 +6141,7 @@ dependencies = [
 [[package]]
 name = "uf-product-macros"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#4dae9d136b0e433bc7a6db573a8502dfcdfb8d21"
+source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#8fdc033f987e7ecad720981f1c4f6593cc72f9f4"
 dependencies = [
  "darling",
  "proc-macro2",
@@ -6218,7 +6218,7 @@ dependencies = [
 [[package]]
 name = "uf-search-core"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#4dae9d136b0e433bc7a6db573a8502dfcdfb8d21"
+source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#8fdc033f987e7ecad720981f1c4f6593cc72f9f4"
 dependencies = [
  "anyhow",
  "serde",
