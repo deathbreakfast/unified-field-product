@@ -3,7 +3,9 @@
 //! Forms and confirmations read better as a centred `Dialog` at the Md
 //! breakpoint and up, and as a sheet sliding up from the bottom of the screen
 //! below it. [`AdaptiveSheet`] keeps one body and one set of actions and picks
-//! the chrome from `use_breakpoint_down(Breakpoint::Md)`.
+//! the chrome from `use_breakpoint_down(Breakpoint::Md)`. Dialogs open at
+//! Orbital's default width unless `dialog_size` asks for another; create
+//! forms usually pass `DialogSize::Large`.
 //!
 //! The breakpoint is read from a media query on the client. The sheet renders
 //! nothing visible until `open` is true, so the first paint has no chrome to
@@ -11,6 +13,7 @@
 
 use leptos::prelude::*;
 
+use crate::components::DialogSize;
 use crate::primitives::{
     use_breakpoint_down, Breakpoint, Dialog, DialogActions, DialogBody, DialogContent,
     DialogSurface, DialogTitle, DrawerBody, DrawerHeader, DrawerHeaderTitle, DrawerPosition,
@@ -25,8 +28,12 @@ use crate::primitives::{
 /// breakpoint changes, so keep form state in signals the caller owns.
 /// Loading, empty and error states belong in the body.
 ///
+/// `dialog_size` sets the dialog width at Md and up (Orbital's default,
+/// medium, unless set). The bottom sheet ignores it.
+///
 /// ```rust,ignore
 /// use uf_product::AdaptiveSheet;
+/// use uf_product::components::DialogSize;
 /// use uf_product::primitives::{Button, ButtonAppearance};
 ///
 /// view! {
@@ -34,6 +41,7 @@ use crate::primitives::{
 ///         open=open
 ///         title=|| "Create project"
 ///         testid="project-create-sheet"
+///         dialog_size=DialogSize::Large
 ///         actions=move || view! {
 ///             <Button on_click=Callback::new(move |_| open.set(false))>"Cancel"</Button>
 ///             <Button appearance=ButtonAppearance::Primary on_click=confirm>"Create"</Button>
@@ -58,6 +66,9 @@ pub fn AdaptiveSheet(
     /// Sheet height below Md; `DrawerSize::Full` unless set.
     #[prop(default = DrawerSize::Full)]
     size: DrawerSize,
+    /// Dialog width at Md and up; Orbital's default unless set.
+    #[prop(optional)]
+    dialog_size: DialogSize,
     /// Buttons under the body, right-aligned.
     #[prop(into)]
     actions: ViewFn,
@@ -106,7 +117,7 @@ pub fn AdaptiveSheet(
             } else {
                 view! {
                     <Dialog open=open>
-                        <DialogSurface attr:data-testid=testid.get_value()>
+                        <DialogSurface size=dialog_size attr:data-testid=testid.get_value()>
                             <DialogBody>
                                 <DialogTitle>{move || title.run()}</DialogTitle>
                                 <DialogContent>{children()}</DialogContent>

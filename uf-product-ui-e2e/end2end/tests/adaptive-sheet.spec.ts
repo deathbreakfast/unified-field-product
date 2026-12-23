@@ -108,6 +108,19 @@ test.describe("pw-adaptive-sheet", () => {
     });
   }
 
+  test("pw-adaptive-sheet-dialog-size-wide-happy", async ({ page }) => {
+    await openFixture(page, 1280, 800);
+    await page.getByTestId("demo-sheet-info-trigger").click();
+    const info = await page.getByTestId("demo-sheet-info").boundingBox();
+    expect(info, "default dialog bounding box").toBeTruthy();
+    await page.getByTestId("demo-sheet-info-close").click();
+    await expectClosed(page, "demo-sheet-info", "demo-sheet-info-open-state");
+    await openSheet(page);
+    const large = await page.getByTestId("demo-sheet").boundingBox();
+    expect(large, "large dialog bounding box").toBeTruthy();
+    expect(large!.width).toBeGreaterThan(info!.width);
+  });
+
   test("pw-adaptive-sheet-breakpoint-swap-keeps-state-happy", async ({ page }) => {
     await openFixture(page, 1280, 800);
     await openSheet(page);
