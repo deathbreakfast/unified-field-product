@@ -98,6 +98,26 @@ mod tests {
     use spectra::MemEventsBackend;
     use spectra_core::{EventStorageBackend, EventsQueryFilter};
 
+    /// Keeps the trait's default `delete_where`, which reports "not supported".
+    struct NoDelete;
+
+    #[async_trait::async_trait]
+    impl EventStorageBackend for NoDelete {
+        fn engine_type(&self) -> spectra_core::StorageEngineType {
+            spectra_core::StorageEngineType::Mem
+        }
+
+        async fn append_row(
+            &self,
+            _: &str,
+            _: &serde_json::Value,
+            _: chrono::DateTime<Utc>,
+            _: Option<&str>,
+        ) -> spectra_core::Result<()> {
+            Ok(())
+        }
+    }
+
     async fn seeded() -> (SpectraRouter, Arc<MemEventsBackend>) {
         let backend = Arc::new(MemEventsBackend::new());
         let router = SpectraRouter::new();
@@ -154,8 +174,8 @@ mod tests {
 
     #[tokio::test]
     async fn backend_that_cannot_delete_is_an_error_sad() {
-        // A fresh router has the no-op default backend, which cannot delete by filter.
         let router = SpectraRouter::new();
+        router.register_event_backend(PAGE_VIEW_LOG_TABLE, Arc::new(NoDelete));
         let err = delete_page_views_for_viewer_on(&router, "alice")
             .await
             .expect_err("must not look like success");
