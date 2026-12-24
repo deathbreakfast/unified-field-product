@@ -62,6 +62,15 @@ pub async fn delete_page_views_for_viewer_on(
     Err(UsageDeleteError::TooManyBatches)
 }
 
+/// Lepton hands hooks the bare user id; page views store Higgs's `user:<id>` session id.
+fn stored_viewer_key(user_id: &str) -> String {
+    if user_id.starts_with("user:") {
+        user_id.to_string()
+    } else {
+        format!("user:{user_id}")
+    }
+}
+
 struct PageViewEraseHook;
 
 #[async_trait::async_trait]
@@ -75,7 +84,7 @@ impl UserEraseHook for PageViewEraseHook {
         user_id: &str,
         _valence: &valence::Valence,
     ) -> Result<(), UserEraseHookError> {
-        delete_page_views_for_viewer(user_id)
+        delete_page_views_for_viewer(&stored_viewer_key(user_id))
             .await
             .map(|_| ())
             .map_err(|_| UserEraseHookError::new("page-view rows could not be deleted"))
@@ -184,11 +193,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn erase_hook_fails_without_router_sad() {
-        // No global router is set in this test binary.
-        if SpectraRouter::try_global().is_some() {
-            return;
-        }
+    async fn erase_hook_needs_a_router_then_removes_session_key_rows() {
+        // One test, because the global router is set once per process.
         let v = valence::Valence::builder()
             .add_backend("default", Arc::new(valence::InMemoryBackend::new()))
             .with_actor(valence::Actor::Anonymous)
@@ -197,7 +203,35 @@ mod tests {
         let err = PageViewEraseHook
             .erase_user("alice", &v)
             .await
-            .expect_err("err");
+            .expect_err("no router yet");
         assert!(!err.to_string().contains("alice"));
+
+        let backend = Arc::new(MemEventsBackend::new());
+        let router = Arc::new(SpectraRouter::new());
+        router.register_event_backend(PAGE_VIEW_LOG_TABLE, backend.clone());
+        for viewer in ["user:alice", "user:bob"] {
+            backend
+                .append_row(
+                    PAGE_VIEW_LOG_TABLE,
+                    &json!({"viewer_key": viewer, "app_id": "counter"}),
+                    Utc::now(),
+                    None,
+                )
+                .await
+                .expect("seed");
+        }
+        SpectraRouter::set_global(router.clone());
+        PageViewEraseHook
+            .erase_user("alice", &v)
+            .await
+            .expect("erase");
+        assert_eq!(count(&router, "user:alice").await, 0);
+        assert_eq!(count(&router, "user:bob").await, 1);
+    }
+
+    #[test]
+    fn stored_viewer_key_adds_the_prefix_once() {
+        assert_eq!(stored_viewer_key("alice"), "user:alice");
+        assert_eq!(stored_viewer_key("user:alice"), "user:alice");
     }
 }
