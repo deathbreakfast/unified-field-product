@@ -25,12 +25,16 @@
 //! ```
 
 mod aggregate;
+mod delete;
 mod error;
 mod query;
 mod viewer;
 
 pub use aggregate::{aggregate_popular, aggregate_recent, VisitRow, PAGE_VIEW_LOG_TABLE};
-pub use error::UsageQueryError;
+pub use delete::{
+    delete_page_views_for_viewer, delete_page_views_for_viewer_on, register_page_view_erase_hook,
+};
+pub use error::{UsageDeleteError, UsageQueryError};
 pub use query::{
     popular_apps, popular_apps_on, recent_apps_for_viewer, recent_apps_for_viewer_on,
     resolve_usage_links, UsageAppLink, UsageQueryOptions,

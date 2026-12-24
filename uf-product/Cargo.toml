@@ -43,6 +43,7 @@ serde_json = { workspace = true, optional = true }
 tokio = { workspace = true, optional = true }
 anyhow = { workspace = true, optional = true }
 async-trait = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
 chrono = { workspace = true, optional = true }
 
 valence = { workspace = true, optional = true }
@@ -91,6 +92,7 @@ ssr = [
     "dep:serde_json",
     "dep:chrono",
     "dep:async-trait",
+    "dep:tracing",
     "dep:valence",
     "dep:lepton-identity",
     "dep:lepton-host-adapter",

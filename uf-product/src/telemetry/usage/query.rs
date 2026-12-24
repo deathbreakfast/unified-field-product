@@ -137,6 +137,15 @@ pub fn resolve_usage_links(ranked: &[RankedApp]) -> Vec<UsageAppLink> {
         .collect()
 }
 
+/// `viewer_key == viewer`, the filter every per-person page-view query and delete uses.
+pub(super) fn viewer_key_filter_item(viewer: &str) -> GridFilterItem {
+    GridFilterItem {
+        field: "viewer_key".into(),
+        operator: GridFilterOperator::Equals,
+        value: Value::String(viewer.to_string()),
+    }
+}
+
 async fn fetch_visits(
     router: &spectra_core::SpectraRouter,
     viewer_key: Option<&str>,
@@ -145,11 +154,7 @@ async fn fetch_visits(
     let now = Utc::now();
     let mut filter = GridFilterModel::default();
     if let Some(viewer) = viewer_key {
-        filter.items.push(GridFilterItem {
-            field: "viewer_key".into(),
-            operator: GridFilterOperator::Equals,
-            value: Value::String(viewer.to_string()),
-        });
+        filter.items.push(viewer_key_filter_item(viewer));
     }
 
     let rows = router

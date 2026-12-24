@@ -191,6 +191,13 @@ pub async fn clear_my_history() -> Result<(), ServerFnError> {
         let (valence, user) = super::require_owner_session().await?;
         uf_product::telemetry::recent_pages::clear_recent_pages(&valence, &user)
             .await
+            .map_err(|e| ServerFnError::new(e.to_string()))?;
+        let viewer = uf_product::telemetry::usage::resolve_usage_viewer_key()
+            .await
+            .ok_or_else(|| ServerFnError::new("not signed in"))?;
+        let router = usage_router()?;
+        uf_product::telemetry::usage::delete_page_views_for_viewer_on(router.as_ref(), &viewer)
+            .await
             .map(|_| ())
             .map_err(|e| ServerFnError::new(e.to_string()))
     }

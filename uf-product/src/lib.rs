@@ -544,9 +544,9 @@ pub use permissions::{PermissionRequestDialog, PermissionRequestPort, RequestSen
 
 #[cfg(feature = "ssr")]
 pub use quark::inventory;
-pub use routes::AppNavItem;
 #[cfg(feature = "ssr")]
 pub use routes::AppKind;
+pub use routes::AppNavItem;
 #[cfg(feature = "ssr")]
 pub use routes::AppRegistration;
 #[cfg(feature = "ssr")]
