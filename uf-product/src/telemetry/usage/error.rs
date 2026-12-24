@@ -29,6 +29,32 @@ impl fmt::Display for UsageQueryError {
 
 impl std::error::Error for UsageQueryError {}
 
+/// Failure while deleting one viewer's page-view rows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum UsageDeleteError {
+    /// Host did not provide a Spectra handle.
+    SpectraUnavailable,
+    /// Spectra rejected or failed a delete call.
+    DeleteFailed {
+        /// Backend error text (no viewer key).
+        cause: String,
+    },
+    /// The backend kept reporting more rows after the loop cap.
+    TooManyBatches,
+}
+
+impl fmt::Display for UsageDeleteError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::SpectraUnavailable => write!(f, "spectra unavailable for page-view delete"),
+            Self::DeleteFailed { cause } => write!(f, "page-view delete failed: {cause}"),
+            Self::TooManyBatches => write!(f, "page-view delete did not finish"),
+        }
+    }
+}
+
+impl std::error::Error for UsageDeleteError {}
+
 #[cfg(test)]
 mod tests {
     use super::*;

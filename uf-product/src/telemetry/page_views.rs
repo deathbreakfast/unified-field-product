@@ -4,6 +4,8 @@ use spectra_core::{try_log_event, try_record_counter};
 
 use super::events::page_view_log_fields;
 
+static ERASE_HOOK: std::sync::Once = std::sync::Once::new();
+
 /// Record one main-shell page view (metric + event).
 #[allow(clippy::too_many_arguments)]
 pub fn record_page_view_telemetry(
@@ -22,6 +24,8 @@ pub fn record_page_view_telemetry(
     permission_name: &str,
     role_count: i64,
 ) {
+    // A host that writes page views must also erase them with the account.
+    ERASE_HOOK.call_once(super::usage::register_page_view_erase_hook);
     try_record_counter(
         "uf_apps_page_views",
         &[("app_id", app_id), ("outcome", outcome)],
