@@ -248,6 +248,13 @@ lib-features = ["hydrate"]
 bin-default-features = false
 lib-default-features = false
 disable-erase-components = true
+# The dev wasm carries a ~270 MB name section; Chrome can't store a file that
+# size in the Cache API, so the service worker's prefetch fails. Strip it.
+lib-profile-dev = "e2e-wasm"
+
+[profile.e2e-wasm]
+inherits = "dev"
+strip = "symbols"
 
 # Some kits still declare Valence/Photon via crates.io. Redirect onto the same
 # uf-dev git tips as [workspace.dependencies] so those types unify.
