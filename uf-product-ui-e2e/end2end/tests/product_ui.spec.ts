@@ -590,11 +590,18 @@ test.describe("pw-auth-gates", () => {
     await seedAuth(page, "authenticated_verified", {
       usage_viewer: viewer,
     });
+    // PageViewTracker saves the page from a server fn call a moment after the
+    // page renders; Welcome reads the saved pages once, so wait for that call.
+    const pageViewSaved = page.waitForResponse(
+      (res) => res.url().includes("record_page_view") && res.request().method() === "POST",
+      { timeout: 60_000 },
+    );
     await page.goto("/apps", { waitUntil: "domcontentloaded" });
     await waitForHydrated(page);
     await expect(page.getByTestId("apps-index-page")).toBeVisible({
       timeout: 60_000,
     });
+    expect((await pageViewSaved).ok()).toBe(true);
     // PageViewTracker saves /apps as the last page in Apps; Welcome lists it.
     await page.goto("/welcome", { waitUntil: "domcontentloaded" });
     await waitForHydrated(page);
