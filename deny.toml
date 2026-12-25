@@ -45,8 +45,6 @@ highlight = "all"
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-git = [
-    # TEMPORARY: lepton fork main (StepUpRequest.action); drop with the Cargo.toml [patch].
-    "https://github.com/deathbreakfast/lepton",
     "https://github.com/unified-field-dev/Spectra",
     "https://github.com/unified-field-dev/boson",
     "https://github.com/unified-field-dev/boson-valence-identity",
