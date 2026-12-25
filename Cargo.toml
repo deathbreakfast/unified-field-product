@@ -258,15 +258,6 @@ strip = "symbols"
 
 # Some kits still declare Valence/Photon via crates.io. Redirect onto the same
 # uf-dev git tips as [workspace.dependencies] so those types unify.
-# TEMPORARY: StepUpRequest.action is on deathbreakfast/lepton main (#45) but not yet on
-# unified-field-dev/lepton main. Drop this block and update the lockfile once it lands.
-[patch."https://github.com/unified-field-dev/lepton"]
-lepton = { git = "https://github.com/deathbreakfast/lepton", branch = "main" }
-lepton-auth = { git = "https://github.com/deathbreakfast/lepton", branch = "main" }
-lepton-auth-ui = { git = "https://github.com/deathbreakfast/lepton", branch = "main" }
-lepton-host-adapter = { git = "https://github.com/deathbreakfast/lepton", branch = "main" }
-lepton-identity = { git = "https://github.com/deathbreakfast/lepton", branch = "main" }
-lepton-sms = { git = "https://github.com/deathbreakfast/lepton", branch = "main" }
 
 [patch.crates-io]
 uf-valence = { git = "https://github.com/unified-field-dev/valence", branch = "main" }
