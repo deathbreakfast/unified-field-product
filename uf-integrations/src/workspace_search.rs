@@ -12,7 +12,7 @@ use uf_product::primitives::{
     OpenBind, SearchBox, SearchBoxAppearance, SearchBoxBind, Spinner, Tooltip,
 };
 use uf_product::use_auth_state;
-use uf_product::workspace_search::{query_workspace_search, WorkspaceSearchHit};
+use uf_product::workspace_search::{query_workspace_search, WorkspaceSearchHit, NOT_AUTHENTICATED};
 
 fn safe_app_link(link: &str) -> Option<&str> {
     let t = link.trim();
@@ -48,7 +48,7 @@ enum SearchProblem {
 impl SearchProblem {
     /// Sorts a failed `query_workspace_search` call without echoing its text to the member.
     fn from_error(err: &ServerFnError) -> Self {
-        if err.to_string().contains("Not authenticated") {
+        if err.to_string().contains(NOT_AUTHENTICATED) {
             Self::SignedOut
         } else {
             Self::Unavailable
@@ -396,7 +396,7 @@ mod tests {
 
     #[test]
     fn search_problem_names_signed_out_and_hides_other_errors() {
-        let signed_out = SearchProblem::from_error(&ServerFnError::new("Not authenticated"));
+        let signed_out = SearchProblem::from_error(&ServerFnError::new(NOT_AUTHENTICATED));
         assert_eq!(signed_out.message(), "Sign in to search");
         let down = SearchProblem::from_error(&ServerFnError::new(
             "valence: connection refused (os error 111)",
