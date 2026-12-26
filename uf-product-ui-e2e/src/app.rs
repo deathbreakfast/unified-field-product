@@ -6,7 +6,7 @@ use leptos_router::components::{Outlet, ParentRoute, Redirect, Route, Router, Ro
 use leptos_router::path;
 use uf_apps::UfAppsRoutes;
 use uf_integrations::{
-    provide_app_bar_trail, provide_shell_auth_menu, RoutedAppBar, ShellAppBar,
+    provide_app_bar_trail, provide_shell_auth_menu, AppNavLinks, RoutedAppBar, ShellAppBar,
     ShellFloatingActions, ShellLeftNav, UnifiedFieldShellLayout,
 };
 use uf_notifications::NotificationsRoutes;
@@ -143,6 +143,8 @@ fn ChromeShell() -> impl IntoView {
                         <NavigationLink path="/404" value="/404" icon=icondata::AiFileUnknownOutlined test_id="nav-not-found">"Not found"</NavigationLink>
                         <NavigationLink path="/utilities-override" value="/utilities-override" icon=icondata::AiToolOutlined test_id="nav-utilities-override">"Utilities override"</NavigationLink>
                         <NavigationLink path="/apps" value="/apps" icon=icondata::AiAppstoreOutlined test_id="nav-apps">"Apps"</NavigationLink>
+                        // The mounted Apps directory's own links, as its `uf_app!` declares them.
+                        <AppNavLinks items=uf_apps::AppMetadata::navigation() />
                         <NavigationLink path="/welcome" value="/welcome" icon=icondata::AiSmileOutlined test_id="nav-welcome">"Welcome"</NavigationLink>
                         <NavigationLink path="/gate/email" value="/gate/email" icon=icondata::AiMailOutlined test_id="nav-gate-email">"Email gate"</NavigationLink>
                         <NavigationLink path="/gate/permission" value="/gate/permission" icon=icondata::AiLockOutlined test_id="nav-gate-permission">"Permission gate"</NavigationLink>

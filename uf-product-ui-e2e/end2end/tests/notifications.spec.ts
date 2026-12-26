@@ -39,7 +39,7 @@ test.describe("pw-notifications-gate", () => {
     await waitForHydrated(page);
     await expect(page.getByTestId("auth-required-empty-state")).toBeAttached();
     await expect(page.getByRole("dialog")).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText("Sign in required")).toBeVisible();
+    await expect(page.getByText(/^Sign in to open /)).toBeVisible();
     await expect(page.getByTestId("notifications-inbox-page")).toHaveCount(0);
   });
 });
@@ -896,7 +896,7 @@ test.describe("help-spotlight", () => {
     await page.goto("/notifications", { waitUntil: "domcontentloaded" });
     await waitForHydrated(page);
     await expect(page.getByTestId("auth-required-empty-state")).toBeAttached();
-    await expect(page.getByText("Sign in required")).toBeVisible();
+    await expect(page.getByText(/^Sign in to open /)).toBeVisible();
     await expect(page.getByTestId("help-step-notifications-bell")).toHaveCount(0);
     await expect(page.getByTestId("help-step-notifications-inbox")).toHaveCount(0);
     await expect(page.locator('[data-testid="spotlight-footer"]:visible')).toHaveCount(0);

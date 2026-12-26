@@ -1,10 +1,9 @@
 use leptos::prelude::*;
-use leptos_router::components::A;
 use turf::inline_style_sheet_values;
 use uf_product::components::{
     Body1, Caption2, Card, CardContent, CardFooter, CardHeader, CardHeaderDescription, Subtitle1,
 };
-use uf_product::primitives::{Button, ButtonAppearance};
+use uf_product::primitives::Link;
 
 use crate::server::AppDirectoryItem;
 
@@ -16,7 +15,16 @@ fn truncate(text: &str, max: usize) -> String {
     }
 }
 
+/// The card's one link: names the app so a screen reader hears where it goes.
+fn open_label(name: &str) -> String {
+    format!("Open {name}")
+}
+
 /// A single app card in the apps directory grid.
+///
+/// The card has one control, an Orbital `Link` named "Open <app>" to the app's
+/// `/apps/:slug` page. The header shows the app's name with its slug beneath, so
+/// cards are told apart by more than a generic label.
 #[component]
 pub fn AppCard(
     /// App entry to display.
@@ -34,10 +42,6 @@ pub fn AppCard(
         .Content {
             flex: 1 1 auto;
         }
-
-        .Link {
-            text-decoration: none;
-        }
     };
 
     let details_href = crate::paths::app(&app.slug);
@@ -48,6 +52,8 @@ pub fn AppCard(
     let prefetch_focus = prefetch_ctx;
 
     let card_testid = format!("app-card-{}", app.slug);
+    let open_testid = format!("app-card-open-{}", app.slug);
+    let open_label = open_label(&app.name);
     let card_id = first.then_some("apps-first-application-card");
 
     view! {
@@ -55,9 +61,9 @@ pub fn AppCard(
         <div id=card_id data-testid=card_testid>
             <Card class=class_names.card>
                 <CardHeader>
-                    <Subtitle1>{app.name}</Subtitle1>
+                    <Subtitle1>{app.name.clone()}</Subtitle1>
                     <CardHeaderDescription slot>
-                        <Caption2>"Application"</Caption2>
+                        <Caption2>{app.slug.clone()}</Caption2>
                     </CardHeaderDescription>
                 </CardHeader>
                 <CardContent class=class_names.content>
@@ -66,9 +72,9 @@ pub fn AppCard(
                     </Body1>
                 </CardContent>
                 <CardFooter>
-                    <A
+                    <Link
                         href=details_href
-                        attr:class=class_names.link
+                        attr:data-testid=open_testid
                         on:mouseenter=move |_| {
                             if let Some(crate::PrefetchAppFamily(prefetch)) = prefetch_enter.as_ref() {
                                 prefetch(&route_for_enter);
@@ -80,12 +86,26 @@ pub fn AppCard(
                             }
                         }
                     >
-                        <Button appearance=ButtonAppearance::Primary icon=icondata::AiArrowRightOutlined>
-                            "Open"
-                        </Button>
-                    </A>
+                        {open_label}
+                    </Link>
                 </CardFooter>
             </Card>
         </div>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{open_label, truncate};
+
+    #[test]
+    fn open_label_names_the_app_happy_path() {
+        assert_eq!(open_label("Counter"), "Open Counter");
+    }
+
+    #[test]
+    fn truncate_shortens_long_text_sad() {
+        assert_eq!(truncate("abcdef", 4), "abc…");
+        assert_eq!(truncate("abc", 4), "abc");
     }
 }

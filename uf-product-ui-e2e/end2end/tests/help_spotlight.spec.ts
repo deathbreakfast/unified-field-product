@@ -183,7 +183,7 @@ test.describe("help-spotlight", () => {
     await page.goto("/welcome", { waitUntil: "domcontentloaded" });
     await waitForHydrated(page);
     await expect(page.getByTestId("auth-required-empty-state")).toBeAttached();
-    await expect(page.getByText("Sign in required")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(/^Sign in to open /)).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId("help-step-welcome-featured")).toHaveCount(0);
     await expect(page.locator('[data-testid="spotlight-footer"]:visible')).toHaveCount(0);
 
@@ -199,7 +199,9 @@ test.describe("help-spotlight", () => {
     await page.goto("/gate/permission", { waitUntil: "domcontentloaded" });
     await waitForHydrated(page);
     await expect(page.getByTestId("permission-required-empty-state")).toBeAttached();
-    await expect(page.getByText("Permission required")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText("You need the e2e.permission.deny permission")).toBeVisible({
+      timeout: 60_000,
+    });
     await expect(page.getByTestId("help-step-gate-permission")).toHaveCount(0);
     await expect(page.locator('[data-testid="spotlight-footer"]:visible')).toHaveCount(0);
   });

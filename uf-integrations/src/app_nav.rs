@@ -19,7 +19,7 @@ const FALLBACK_ICON: icondata::Icon = icondata::AiMinusOutlined;
 /// Map an `uf_app!` navigation icon key to an `icondata` icon.
 ///
 /// Known keys: `home`, `task-list`, `folder`, `vote`, `target`, `document`, `people`,
-/// `settings`. Any other key returns `None`.
+/// `settings`, `appstore`. Any other key returns `None`.
 #[must_use]
 pub fn icon_for(key: &str) -> Option<icondata::Icon> {
     Some(match key {
@@ -31,6 +31,7 @@ pub fn icon_for(key: &str) -> Option<icondata::Icon> {
         "document" => icondata::AiFileTextOutlined,
         "people" => icondata::AiTeamOutlined,
         "settings" => icondata::AiSettingOutlined,
+        "appstore" => icondata::AiAppstoreOutlined,
         _ => return None,
     })
 }
@@ -161,6 +162,7 @@ mod tests {
     #[test]
     fn icon_for_unknown_key_is_none_sad() {
         assert!(icon_for("home").is_some());
+        assert!(icon_for("appstore").is_some());
         assert!(icon_for("nope").is_none());
     }
 

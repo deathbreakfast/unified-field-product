@@ -254,6 +254,7 @@ uf_app! {
     version: "0.1.0",
     routes: UfAppsRoutes,
     route_path: "/apps",
+    navigation: [("Directory", "/apps", "appstore", "signed_in")],
     repository: "https://github.com/unified-field-dev/unified-field-product",
     crate_name: "uf-apps",
 }

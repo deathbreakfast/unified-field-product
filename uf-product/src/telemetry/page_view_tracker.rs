@@ -58,6 +58,18 @@ impl CurrentPageTitle {
                 .map(|(_, title)| title.clone())
         })
     }
+
+    /// Like [`Self::title_for`], but tracked, so a view re-renders once the page's
+    /// app bar sets its title.
+    #[must_use]
+    pub fn tracked_title_for(&self, path: &str) -> Option<String> {
+        self.0.with(|current| {
+            current
+                .as_ref()
+                .filter(|(p, _)| p == path)
+                .map(|(_, title)| title.clone())
+        })
+    }
 }
 
 /// How long a page view waits for the new page's app bar to set its title.
