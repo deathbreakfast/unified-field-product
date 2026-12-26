@@ -38,7 +38,12 @@ async function completeVisibleTour(page: import("@playwright/test").Page) {
     if ((await footer.count()) === 0) {
       break;
     }
-    await next.click({ force: true });
+    // The tour can close between the count and the click; don't wait out the test on it.
+    try {
+      await next.click({ force: true, timeout: 2_000 });
+    } catch {
+      continue;
+    }
     try {
       await expect(footer).toHaveCount(0, { timeout: 2_000 });
       break;
