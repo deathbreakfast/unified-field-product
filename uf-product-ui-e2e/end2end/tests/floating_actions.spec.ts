@@ -56,3 +56,26 @@ test.describe("pw-shell-fam", () => {
     });
   }
 });
+
+test.describe("pw-shell-fam-label", () => {
+  test.use({ viewport: { width: 390, height: 844 }, colorScheme: "light" });
+
+  test("pw-shell-fam-mobile-label-happy", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("unified-field-shell-layout")).toBeVisible({
+      timeout: 60_000,
+    });
+    await waitForHydrated(page);
+
+    const fam = page.getByRole("group", { name: "Page actions" });
+    const label = fam.getByText("E2E fixture action", { exact: true });
+    await expect(label).toBeHidden();
+    await fam.getByTestId("floating-actions-menu-trigger").click();
+    // A phone has no hover, so each item's name shows beside its icon while open.
+    await expect(label).toBeVisible();
+    const labelBox = await label.boundingBox();
+    const itemBox = await fam.getByTestId("fam-e2e-fixture").boundingBox();
+    expect(labelBox && itemBox, "label and item boxes").toBeTruthy();
+    expect(labelBox!.x + labelBox!.width).toBeLessThanOrEqual(itemBox!.x + 1);
+  });
+});

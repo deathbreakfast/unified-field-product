@@ -135,15 +135,16 @@ fn SearchSourceOptionRow(
     let key = option_key(&item);
     let title = item.title.clone();
     let kind = item.kind.clone();
-    let description = item
-        .description
-        .clone()
-        .unwrap_or_else(|| item.source_id.clone());
+    // An option with no description shows only its kind, never the raw source id.
+    let caption = match item.description.clone() {
+        Some(description) => format!("{kind} • {description}"),
+        None => kind,
+    };
     view! {
         <ComboboxOption text=title.clone() value=key disabled=disabled>
             <Flex vertical=true gap=FlexGap::Small>
                 <Body1>{title}</Body1>
-                <Caption1>{format!("{kind} • {description}")}</Caption1>
+                <Caption1>{caption}</Caption1>
             </Flex>
         </ComboboxOption>
     }

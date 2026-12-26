@@ -24,6 +24,9 @@ async function dialogHeight(page: Page): Promise<number> {
 test.describe("pw-apps-launcher-rework", () => {
   test("pw-apps-launcher-fixed-height-happy", async ({ page }) => {
     await openLauncher(page);
+    await expect(page.getByTestId("apps-launcher-result-welcome")).toBeVisible({
+      timeout: 30_000,
+    });
     const prompt = await dialogHeight(page);
 
     await search(page).fill("e");
@@ -37,7 +40,7 @@ test.describe("pw-apps-launcher-rework", () => {
     expect(await dialogHeight(page)).toBe(prompt);
 
     await search(page).fill("");
-    await expect(page.getByTestId("apps-launcher-empty-prompt")).toBeVisible();
+    await expect(page.getByTestId("apps-launcher-result-welcome")).toBeVisible();
     expect(await dialogHeight(page)).toBe(prompt);
   });
 
@@ -68,13 +71,40 @@ test.describe("pw-apps-launcher-rework", () => {
     await openLauncher(page);
     await search(page).fill("Welcome");
     await page.getByTestId("apps-launcher-result-welcome").click();
-    await expect(page).toHaveURL(/\/welcome\/?$/, { timeout: 60_000 });
+    await expect(page).toHaveURL(/\/apps\/welcome\/?$/, { timeout: 60_000 });
   });
 
   test("pw-apps-launcher-directory-link-happy", async ({ page }) => {
     await openLauncher(page);
+    await expect(page.getByTestId("apps-launcher-directory-link")).toHaveText("All apps");
     await page.getByTestId("apps-launcher-directory-link").click();
     await expect(page).toHaveURL(/\/apps\/?$/, { timeout: 60_000 });
     await expect(page.getByTestId("apps-launcher-dialog")).toBeHidden();
+  });
+
+  test("pw-apps-launcher-load-failed-retry-sad", async ({ page }) => {
+    // The registry fetch fails until Try again is pressed.
+    let failing = true;
+    const hits: string[] = [];
+    await page.route(/\/api\/get_apps/i, (route) => {
+      hits.push(route.request().url());
+      if (failing) {
+        return route.fulfill({ status: 500, body: "boom" });
+      }
+      return route.fallback();
+    });
+    await openLauncher(page);
+    const error = page.getByTestId("apps-launcher-error");
+    await expect(error, `get_apps requests: ${hits.join(", ")}`).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(error).toContainText("Couldn't load the apps. Try again in a moment.");
+    await expect(error).not.toContainText("connection");
+    failing = false;
+    await page.getByTestId("apps-launcher-retry").click();
+    await expect(page.getByTestId("apps-launcher-result-welcome")).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(error).toHaveCount(0);
   });
 });

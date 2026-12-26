@@ -83,4 +83,38 @@ test.describe("pw-workspace-search", () => {
     await expect(combobox).toBeDisabled();
     await expect(combobox).toHaveAttribute("placeholder", "Sign in to search");
   });
+
+  test("pw-workspace-search-desktop-failed-sad", async ({ page }) => {
+    await seedAuth(page, "authenticated_verified");
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.route(/query_workspace_search/i, (route) =>
+      route.fulfill({ status: 500, body: "search index unavailable" }),
+    );
+    await page.goto("/");
+    await waitForHydrated(page);
+
+    await page.getByTestId("app-bar-search").getByRole("combobox").fill("WorkspaceBeaconAlpha");
+    // An outage reads as an error, never as "No matches".
+    await expect(page.getByTestId("workspace-search-error")).toHaveText(
+      "Search isn't available right now",
+      { timeout: 10_000 },
+    );
+    await expect(page.getByText("No matches")).toHaveCount(0);
+    await expect(page.getByTestId("workspace-search-hit")).toHaveCount(0);
+  });
+
+  test("pw-workspace-search-session-expired-sad", async ({ page }) => {
+    await seedAuth(page, "authenticated_verified");
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/");
+    await waitForHydrated(page);
+
+    // The session ends after the page loaded, so the server answers "Not authenticated".
+    await seedAuth(page, "anonymous");
+    await page.getByTestId("app-bar-search").getByRole("combobox").fill("WorkspaceBeaconAlpha");
+    await expect(page.getByTestId("workspace-search-error")).toHaveText("Sign in to search", {
+      timeout: 10_000,
+    });
+    await expect(page.getByText("No matches")).toHaveCount(0);
+  });
 });

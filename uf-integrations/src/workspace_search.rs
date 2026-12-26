@@ -12,7 +12,7 @@ use uf_product::primitives::{
     OpenBind, SearchBox, SearchBoxAppearance, SearchBoxBind, Spinner, Tooltip,
 };
 use uf_product::use_auth_state;
-use uf_product::workspace_search::{query_workspace_search, WorkspaceSearchHit};
+use uf_product::workspace_search::{query_workspace_search, WorkspaceSearchHit, NOT_AUTHENTICATED};
 
 fn safe_app_link(link: &str) -> Option<&str> {
     let t = link.trim();
@@ -36,6 +36,33 @@ fn group_by_kind(hits: &[WorkspaceSearchHit]) -> Vec<(String, Vec<WorkspaceSearc
     groups
 }
 
+/// Why a search returned no rows other than "no matches".
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SearchProblem {
+    /// The server has no signed-in session for this caller.
+    SignedOut,
+    /// Any other server fn failure.
+    Unavailable,
+}
+
+impl SearchProblem {
+    /// Sorts a failed `query_workspace_search` call without echoing its text to the member.
+    fn from_error(err: &ServerFnError) -> Self {
+        if err.to_string().contains(NOT_AUTHENTICATED) {
+            Self::SignedOut
+        } else {
+            Self::Unavailable
+        }
+    }
+
+    fn message(self) -> &'static str {
+        match self {
+            Self::SignedOut => "Sign in to search",
+            Self::Unavailable => "Search isn't available right now",
+        }
+    }
+}
+
 /// Whether an answer fetched for `asked` still matches the search box (`current`).
 /// A slower answer for an older query must not overwrite the newer one.
 fn answer_is_current(asked: &str, current: &str) -> bool {
@@ -50,6 +77,8 @@ pub fn WorkspaceSearch() -> impl IntoView {
     let query = RwSignal::new(String::new());
     let selected = RwSignal::new(Vec::<String>::new());
     let hits = RwSignal::new(Vec::<WorkspaceSearchHit>::new());
+    // Kept apart from `hits` so a failed query never reads as "No matches".
+    let problem = RwSignal::new(None::<SearchProblem>);
     let navigate = use_navigate();
     let last_selected = RwSignal::new(None::<String>);
 
@@ -62,11 +91,13 @@ pub fn WorkspaceSearch() -> impl IntoView {
         }
         if !signed_in.get() {
             hits.set(Vec::new());
+            problem.set(None);
             return;
         }
         let trimmed = q.trim().to_string();
         if trimmed.is_empty() {
             hits.set(Vec::new());
+            problem.set(None);
             return;
         }
         leptos::task::spawn_local_scoped(async move {
@@ -75,8 +106,14 @@ pub fn WorkspaceSearch() -> impl IntoView {
                 return;
             }
             match result {
-                Ok(rows) => hits.set(rows),
-                Err(_) => hits.set(Vec::new()),
+                Ok(rows) => {
+                    problem.set(None);
+                    hits.set(rows);
+                }
+                Err(err) => {
+                    hits.set(Vec::new());
+                    problem.set(Some(SearchProblem::from_error(&err)));
+                }
             }
         });
     });
@@ -142,8 +179,22 @@ pub fn WorkspaceSearch() -> impl IntoView {
                         }
                     }
                 </For>
+                {move || {
+                    problem.get().map(|p| {
+                        view! {
+                            <ComboboxOption
+                                text=p.message()
+                                value="__error__"
+                                disabled=Signal::from(true)
+                                attr:data-testid="workspace-search-error"
+                            >
+                                <Caption1>{p.message()}</Caption1>
+                            </ComboboxOption>
+                        }
+                    })
+                }}
                 <Show when=move || {
-                    !query.get().trim().is_empty() && hits.get().is_empty()
+                    !query.get().trim().is_empty() && hits.get().is_empty() && problem.get().is_none()
                 }>
                     <ComboboxOption text="No results" value="__empty__" disabled=Signal::from(true)>
                         <Caption1>"No matches"</Caption1>
@@ -252,8 +303,10 @@ pub fn WorkspaceSearchDialog(
                                     }
                                     match hits_res.get() {
                                         None => view! { <Spinner /> }.into_any(),
-                                        Some(Err(_)) => view! {
-                                            <Caption1>"Couldn't search. Try again."</Caption1>
+                                        Some(Err(err)) => view! {
+                                            <Caption1 attr:data-testid="workspace-search-error">
+                                                {SearchProblem::from_error(&err).message()}
+                                            </Caption1>
                                         }
                                         .into_any(),
                                         Some(Ok(rows)) if rows.is_empty() => view! {
@@ -339,6 +392,16 @@ mod tests {
         assert!(answer_is_current("ali", "  ali "));
         assert!(!answer_is_current("a", "ali"));
         assert!(!answer_is_current("ali", ""));
+    }
+
+    #[test]
+    fn search_problem_names_signed_out_and_hides_other_errors() {
+        let signed_out = SearchProblem::from_error(&ServerFnError::new(NOT_AUTHENTICATED));
+        assert_eq!(signed_out.message(), "Sign in to search");
+        let down = SearchProblem::from_error(&ServerFnError::new(
+            "valence: connection refused (os error 111)",
+        ));
+        assert_eq!(down.message(), "Search isn't available right now");
     }
 
     #[test]

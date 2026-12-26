@@ -1,4 +1,4 @@
-//! Shared search field + results body for the apps launcher dialog.
+//! Shared search field + app list body for the apps launcher.
 
 use std::collections::HashSet;
 
@@ -6,35 +6,27 @@ use leptos::prelude::*;
 use turf::inline_style_sheet_values;
 use uf_product::components::EmptyState;
 use uf_product::primitives::{
-    Flex, FlexGap, FlexJustify, Link, List, MessageBar, MessageBarIntent, SearchBox,
-    SearchBoxAppearance, SearchBoxBind, Spinner,
+    Button, ButtonAppearance, Flex, FlexGap, FlexJustify, Link, List, MessageBar, MessageBarIntent,
+    SearchBox, SearchBoxAppearance, SearchBoxBind, Spinner,
 };
 use uf_welcome::welcome::{get_pinned_apps, pin_app, unpin_app};
 
 use super::result_row::AppsLauncherResult;
-use crate::server::{filter_apps_by_query, get_apps, AppDirectoryItem};
+use crate::server::{filter_apps_by_query, get_apps};
 
 /// Search box, empty states, and filtered app list for the apps launcher.
 #[component]
 pub fn AppsLauncherBody(
-    /// Two-way search query. Empty (whitespace-only) shows the type-to-search prompt.
+    /// Two-way search query. Empty (whitespace-only) lists every registered app.
     query: RwSignal<String>,
     /// Called with a safe `route_path` when the user picks an app.
     on_select: Callback<String>,
 ) -> impl IntoView {
     let query_trimmed = Memo::new(move |_| query.get().trim().to_string());
-    let has_query = Memo::new(move |_| !query_trimmed.get().is_empty());
 
-    // Fetch the full registry once the user types; keep the snapshot for local typeahead.
-    let apps_res = Resource::new(
-        move || has_query.get(),
-        |load| async move {
-            if !load {
-                return Ok::<Option<Vec<AppDirectoryItem>>, ServerFnError>(None);
-            }
-            get_apps().await.map(Some)
-        },
-    );
+    // Fetch the full registry once on open so the list shows before typing; keep the
+    // snapshot for local typeahead. Try again refetches only this resource.
+    let apps_res = Resource::new(|| (), |()| async { get_apps().await });
 
     // The viewer's pinned apps. Kept apart from `apps_res` so toggling a pin never
     // reloads the list.
@@ -112,19 +104,6 @@ pub fn AppsLauncherBody(
 
             <div data-testid="apps-launcher-results" class=class_names.results_host>
             {move || {
-                if !has_query.get() {
-                    return view! {
-                        <div data-testid="apps-launcher-empty-prompt">
-                            <EmptyState
-                                message="Type to find an app"
-                                description="Results appear as you type."
-                                icon=icondata::AiSearchOutlined
-                            />
-                        </div>
-                    }
-                    .into_any();
-                }
-
                 match apps_res.get() {
                     None => view! {
                         <div data-testid="apps-launcher-loading">
@@ -135,22 +114,23 @@ pub fn AppsLauncherBody(
                     }
                     .into_any(),
                     Some(Err(_)) => view! {
-                        <MessageBar intent=MessageBarIntent::Error>
-                            "Couldn't load apps. Check your connection and try again."
-                        </MessageBar>
+                        <Flex vertical=true gap=FlexGap::Small attr:data-testid="apps-launcher-error">
+                            <MessageBar intent=MessageBarIntent::Error>
+                                "Couldn't load the apps. Try again in a moment."
+                            </MessageBar>
+                            <Flex>
+                                <Button
+                                    appearance=ButtonAppearance::Secondary
+                                    attr:data-testid="apps-launcher-retry"
+                                    on_click=Callback::new(move |_| apps_res.refetch())
+                                >
+                                    "Try again"
+                                </Button>
+                            </Flex>
+                        </Flex>
                     }
                     .into_any(),
-                    Some(Ok(None)) => view! {
-                        <div data-testid="apps-launcher-empty-prompt">
-                            <EmptyState
-                                message="Type to find an app"
-                                description="Results appear as you type."
-                                icon=icondata::AiSearchOutlined
-                            />
-                        </div>
-                    }
-                    .into_any(),
-                    Some(Ok(Some(apps))) => {
+                    Some(Ok(apps)) => {
                         let q = query_trimmed.get();
                         let mut filtered = apps;
                         filter_apps_by_query(&mut filtered, Some(&q));
@@ -205,7 +185,7 @@ pub fn AppsLauncherBody(
                     on_select.run("/apps".to_string());
                 }
             >
-                "Open the apps directory"
+                "All apps"
             </Link>
         </Flex>
     }

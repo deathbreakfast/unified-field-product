@@ -10,12 +10,13 @@ use uf_product::primitives::{
 
 use crate::server::AppDirectoryItem;
 
-/// A single app hit in the launcher list. Click navigates via the parent callback.
+/// A single app hit in the launcher list. Click navigates via the parent callback to the
+/// app's `/apps/:app_name` detail page, the same page the directory card opens.
 #[component]
 pub fn AppsLauncherResult(
     /// Registry directory item to display.
     app: AppDirectoryItem,
-    /// Invoked with the app's `route_path` when the row is activated.
+    /// Invoked with the app's `/apps/:app_name` detail path when the row is activated.
     on_select: Callback<String>,
     /// Whether the viewer has pinned this app to Welcome.
     #[prop(into)]
@@ -24,7 +25,7 @@ pub fn AppsLauncherResult(
     on_toggle_pin: Callback<String>,
 ) -> impl IntoView {
     let testid = format!("apps-launcher-result-{}", app.slug);
-    let route_path = app.route_path.clone();
+    let details_path = crate::paths::app(&app.slug);
     let name = app.name.clone();
     let description = app.description.clone();
     let slug = app.slug.clone();
@@ -40,7 +41,7 @@ pub fn AppsLauncherResult(
     view! {
         <div data-testid=testid>
             <ListItem on_click=Callback::new(move |_| {
-                on_select.run(route_path.clone());
+                on_select.run(details_path.clone());
             })>
                 <Flex gap=FlexGap::Medium align=FlexAlign::Center full_width=true>
                     <Avatar config=AvatarConfig {

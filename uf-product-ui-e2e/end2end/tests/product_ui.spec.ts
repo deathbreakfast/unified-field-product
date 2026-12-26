@@ -335,6 +335,10 @@ test.describe("pw-search-picker", () => {
     await expect(page.getByRole("option", { name: /Beacon Alpha/i })).toBeVisible({
       timeout: 30_000,
     });
+    // An option with no description shows only its kind, never the source id.
+    await expect(page.getByRole("option", { name: /Beacon Alpha/i })).not.toContainText(
+      "beacons",
+    );
     await page.getByRole("option", { name: /Beacon Alpha/i }).click();
     await expect(page.getByTestId("search-selected")).toHaveText("Beacon Alpha");
   });
@@ -851,8 +855,12 @@ test.describe("pw-apps-launcher", () => {
     await expect(page.getByTestId("apps-launcher-dialog")).toBeVisible({
       timeout: 30_000,
     });
-    await expect(page.getByTestId("apps-launcher-empty-prompt")).toBeVisible();
-    await expect(page.locator("[data-testid^='apps-launcher-result-']")).toHaveCount(0);
+    // Every registered app is listed before anything is typed.
+    await expect(page.getByTestId("apps-launcher-result-welcome")).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.getByTestId("apps-launcher-result-apps")).toBeVisible();
+    await expect(page.getByTestId("apps-launcher-directory-link")).toHaveText("All apps");
   });
 
   test("pw-apps-launcher-typeahead-filter-happy", async ({ page }) => {
@@ -905,7 +913,8 @@ test.describe("pw-apps-launcher", () => {
       timeout: 30_000,
     });
     await page.getByTestId("apps-launcher-result-welcome").click();
-    await expect(page).toHaveURL(/\/welcome\/?$/, { timeout: 60_000 });
+    // Same page the directory card's link opens.
+    await expect(page).toHaveURL(/\/apps\/welcome\/?$/, { timeout: 60_000 });
     await expect(page.getByTestId("apps-launcher-dialog")).toBeHidden();
   });
 
@@ -921,7 +930,7 @@ test.describe("pw-apps-launcher", () => {
     await expect(page.getByTestId("apps-launcher-dialog")).toBeHidden({
       timeout: 30_000,
     });
-    await expect(page.getByTestId("apps-launcher-empty-prompt")).toBeHidden();
+    await expect(page.getByTestId("apps-launcher-result-welcome")).toBeHidden();
     await expect(page).toHaveURL(/\/$/);
   });
 
@@ -933,8 +942,17 @@ test.describe("pw-apps-launcher", () => {
     await expect(page.getByTestId("apps-launcher-dialog")).toBeVisible({
       timeout: 30_000,
     });
-    await expect(page.getByTestId("apps-launcher-empty-prompt")).toBeVisible();
-    await expect(page.locator("[data-testid^='apps-launcher-result-']")).toHaveCount(0);
+    // Below Md the launcher is AdaptiveSheet's bottom sheet, not a centred Dialog.
+    const sheet = page.locator(".orbital-overlay-drawer--position-bottom");
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByTestId("apps-launcher-dialog")).toBeVisible();
+    const box = await sheet.boundingBox();
+    expect(box, "sheet bounding box").toBeTruthy();
+    expect(box!.y + box!.height).toBeGreaterThanOrEqual(844 - 2);
+    await expect(page.getByTestId("apps-launcher-result-welcome")).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.getByTestId("apps-launcher-result-apps")).toBeVisible();
   });
 
   test("pw-apps-launcher-mobile-select-navigate-happy", async ({ page }) => {
@@ -954,7 +972,8 @@ test.describe("pw-apps-launcher", () => {
       timeout: 30_000,
     });
     await page.getByTestId("apps-launcher-result-welcome").click();
-    await expect(page).toHaveURL(/\/welcome\/?$/, { timeout: 60_000 });
+    // Same page the directory card's link opens.
+    await expect(page).toHaveURL(/\/apps\/welcome\/?$/, { timeout: 60_000 });
     await expect(page.getByTestId("apps-launcher-dialog")).toBeHidden();
   });
 });

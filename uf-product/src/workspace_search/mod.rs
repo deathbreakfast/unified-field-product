@@ -87,6 +87,10 @@ mod validator;
 mod writer;
 
 pub use dto::WorkspaceSearchHit;
+
+/// Error text [`query_workspace_search`] returns when the caller has no signed-in
+/// session. Clients compare against this to tell "sign in" apart from an outage.
+pub const NOT_AUTHENTICATED: &str = "Not authenticated";
 #[cfg(any(feature = "ssr", feature = "hydrate"))]
 pub use server::query_workspace_search;
 
