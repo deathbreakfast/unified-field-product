@@ -83,20 +83,24 @@ test.describe("pw-apps-launcher-rework", () => {
   });
 
   test("pw-apps-launcher-load-failed-retry-sad", async ({ page }) => {
-    // The first registry fetch fails; Try again fetches it for real.
-    let failures = 0;
+    // The registry fetch fails until Try again is pressed.
+    let failing = true;
+    const hits: string[] = [];
     await page.route(/\/api\/get_apps/i, (route) => {
-      if (failures === 0) {
-        failures += 1;
+      hits.push(route.request().url());
+      if (failing) {
         return route.fulfill({ status: 500, body: "boom" });
       }
       return route.fallback();
     });
     await openLauncher(page);
     const error = page.getByTestId("apps-launcher-error");
-    await expect(error).toBeVisible({ timeout: 30_000 });
+    await expect(error, `get_apps requests: ${hits.join(", ")}`).toBeVisible({
+      timeout: 30_000,
+    });
     await expect(error).toContainText("Couldn't load the apps. Try again in a moment.");
     await expect(error).not.toContainText("connection");
+    failing = false;
     await page.getByTestId("apps-launcher-retry").click();
     await expect(page.getByTestId("apps-launcher-result-welcome")).toBeVisible({
       timeout: 30_000,
