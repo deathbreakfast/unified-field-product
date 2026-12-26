@@ -201,6 +201,9 @@ mod tests {
 
     #[test]
     fn no_match_message_trims_whitespace_sad() {
-        assert_eq!(no_match_message("  zz "), "No apps match \u{201c}zz\u{201d}");
+        assert_eq!(
+            no_match_message("  zz "),
+            "No apps match \u{201c}zz\u{201d}"
+        );
     }
 }

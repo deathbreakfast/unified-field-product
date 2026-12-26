@@ -208,7 +208,10 @@ mod gate_copy_tests {
     #[test]
     fn gate_copy_names_page_and_permission_happy_path() {
         assert_eq!(signin_message("Welcome"), "Sign in to open Welcome");
-        assert_eq!(email_message("Email gate"), "Verify your email to open Email gate");
+        assert_eq!(
+            email_message("Email gate"),
+            "Verify your email to open Email gate"
+        );
         assert_eq!(
             denied_message("e2e.permission.deny"),
             "You need the e2e.permission.deny permission"
