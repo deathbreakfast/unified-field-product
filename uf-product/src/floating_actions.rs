@@ -131,9 +131,14 @@ mod tests {
 
     #[test]
     fn default_config_names_items_while_open_happy() {
-        let config = default_floating_actions_config();
+        // Signals need a reactive owner.
+        let persistent = Owner::new().with(|| {
+            default_floating_actions_config()
+                .persistent_tooltips
+                .get_untracked()
+        });
         assert!(
-            config.persistent_tooltips.get_untracked(),
+            persistent,
             "item names must stay visible while the menu is open"
         );
     }

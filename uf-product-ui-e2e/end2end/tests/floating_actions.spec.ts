@@ -55,6 +55,7 @@ test.describe("pw-shell-fam", () => {
       });
     });
   }
+});
 
 test.describe("pw-shell-fam-label", () => {
   test.use({ viewport: { width: 390, height: 844 }, colorScheme: "light" });
