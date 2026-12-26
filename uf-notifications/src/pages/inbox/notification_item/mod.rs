@@ -36,8 +36,6 @@ use super::PREFERENCES_PATH;
 pub(crate) fn NotificationMeta(
     /// Row to describe.
     row: NotificationRow,
-    /// Whether to render times in the reader's local zone.
-    local: Signal<bool>,
 ) -> impl IntoView {
     let rest: String = [row.app_name.clone(), row.notification.kind_label.clone()]
         .into_iter()
@@ -50,9 +48,8 @@ pub(crate) fn NotificationMeta(
             {rest}
             " · "
             <NotificationTime
-                created_at=row.created_at
+                created_at_rfc3339=row.notification.created_at_rfc3339
                 fallback=row.notification.created_at
-                local=local
             />
         </Caption1>
     }
@@ -240,8 +237,6 @@ pub fn NotificationItem(
     navigate: impl Fn(&str, NavigateOptions) + Clone + Send + Sync + 'static,
     /// `true` below `Md`: only the ⋯ menu shows.
     compact: Signal<bool>,
-    /// Whether to render times in the reader's local zone.
-    local: Signal<bool>,
 ) -> impl IntoView {
     let notification = row.notification.clone();
     let notification_id = notification.notification_id;
@@ -343,7 +338,7 @@ pub fn NotificationItem(
                         }}
                     </Flex>
                     <Body1 block=true class=class_names.message_text>{message}</Body1>
-                    <NotificationMeta row=row local=local />
+                    <NotificationMeta row=row />
                 </Flex>
             </Flex>
             <ListItemTrailing slot>

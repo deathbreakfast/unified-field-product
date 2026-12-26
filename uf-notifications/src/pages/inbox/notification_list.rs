@@ -217,7 +217,6 @@ pub fn NotificationList(
                                 read_overrides=read_overrides
                                 navigate=navigate
                                 compact=compact
-                                local=local
                             />
                         }
                     }
@@ -250,8 +249,6 @@ fn DayGroupSection(
     navigate: impl Fn(&str, NavigateOptions) + Clone + Send + Sync + 'static,
     /// `true` below `Md`.
     compact: Signal<bool>,
-    /// Whether to render times in the reader's local zone.
-    local: Signal<bool>,
 ) -> impl IntoView {
     view! {
         <Flex
@@ -278,7 +275,6 @@ fn DayGroupSection(
                                         read_overrides=read_overrides
                                         navigate=navigate
                                         compact=compact
-                                        local=local
                                     />
                                 }
                             }

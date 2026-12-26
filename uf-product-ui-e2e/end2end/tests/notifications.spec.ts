@@ -710,7 +710,7 @@ test.describe("pw-notifications-kinds-and-times", () => {
     const bell = page.getByTestId("notification-bell-dropdown");
     await expect(bell.getByText("BellKindRow")).toBeVisible({ timeout: 30_000 });
     await expect(bell.getByTestId("notification-meta")).toHaveText(
-      /^Ada Sender · Welcome · Assigned to you · (Just now|\d+ min ago)$/,
+      /^Ada Sender · Welcome · Assigned to you · (just now|\d+m ago)$/,
     );
     await expect(bell.locator("time")).toHaveAttribute("datetime", /Z$/);
     await expect(page.getByRole("menuitem", { name: "Open inbox" })).toBeVisible();
@@ -760,12 +760,16 @@ test.describe("pw-notifications-kinds-and-times", () => {
     await expect(groups.nth(1).getByText("DayYesterday")).toBeVisible();
     await expect(groups.nth(2).getByText("DayEarlier")).toBeVisible();
 
-    await expect(inboxRow(page, "DayYesterday").locator("time")).toHaveText(
-      /^Yesterday, \d{1,2}:\d{2} (AM|PM)$/,
+    await expect(inboxRow(page, "DayYesterday").locator("time")).toHaveText("1d ago");
+    await expect(inboxRow(page, "DayEarlier").locator("time")).toHaveText("4d ago");
+    await expect(inboxRow(page, "DayEarlier").locator("time")).toHaveAttribute(
+      "datetime",
+      /Z$/,
     );
-    await expect(inboxRow(page, "DayEarlier").locator("time")).toHaveText(
-      /^[A-Z][a-z]{2} \d{1,2}(, \d{4})?, \d{1,2}:\d{2} (AM|PM) P[SD]T$/,
-    );
+    await inboxRow(page, "DayEarlier").locator("time").hover();
+    await expect(
+      page.locator('[data-testid="timestamp-card"]:visible'),
+    ).toContainText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)? UTC/);
     await expect(page.getByTestId("notifications-end")).toHaveText(
       "That's everything from the last 90 days.",
     );

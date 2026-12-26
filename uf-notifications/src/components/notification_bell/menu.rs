@@ -23,8 +23,6 @@ pub fn NotificationBellDropdown(
     trigger: RwSignal<u64>,
     /// Unread count, for the Unread tab label.
     count_res: Resource<Result<usize, ServerFnError>>,
-    /// Whether to render times in the reader's local zone.
-    local: Signal<bool>,
     /// Marks everything read.
     on_mark_all_read: Callback<()>,
     /// Opens notification preferences.
@@ -131,7 +129,6 @@ pub fn NotificationBellDropdown(
                             items=items
                             tab=tab
                             trigger=trigger
-                            local=local
                         />
                     </For>
                 </List>
