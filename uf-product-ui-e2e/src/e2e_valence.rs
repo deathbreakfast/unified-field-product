@@ -76,6 +76,8 @@ pub async fn init_e2e_valence() -> Arc<Valence> {
     }
 
     valence::deletion::register_noop_deletion_dispatcher_for_tests();
+    // Deleting a notification from the inbox queues a deletion run.
+    valence::deletion::register_deletion_run_schema_for_tests();
     if std::env::var_os("VALENCE_OWNERSHIP_UNIFIED_FETCH").is_none() {
         // SAFETY: host boot only; OnceLock reads this before first ownership get.
         unsafe {
