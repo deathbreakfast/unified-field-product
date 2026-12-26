@@ -1,25 +1,19 @@
-//! Apps search launcher — Orbital [`Dialog`] on every viewport.
-//!
-//! A centered dialog fits a typeahead launcher better than a side/bottom drawer:
-//! the panel is width-constrained and centered (`margin: auto`), and we avoid
-//! Orbital bottom-drawer `align-items: flex-start` (children stay content-width
-//! and hug the left edge of a full-bleed sheet).
+//! Apps search launcher in uf-product's [`AdaptiveSheet`]: a centred Dialog at Md and up,
+//! a bottom sheet below Md.
 
 use leptos::prelude::*;
 use leptos_router::hooks::use_navigate;
 use leptos_router::NavigateOptions;
-use uf_product::primitives::{
-    Dialog, DialogBody, DialogContent, DialogSurface, DialogTitle, OpenBind,
-};
+use uf_product::AdaptiveSheet;
 
 use super::body::AppsLauncherBody;
 use super::safe_route::safe_app_route_path;
 
 /// Opens a searchable apps list. Host owns `open`.
 ///
-/// Renders an Orbital [`Dialog`] (centered, max-width ~600px). The list stays
-/// empty until the user types, then filters registered apps and navigates to
-/// each hit's `route_path`.
+/// Renders an [`AdaptiveSheet`]: a Dialog at Md and up, a bottom sheet below. It lists
+/// every registered app, filters as the user types, and navigates each pick to the
+/// app's `/apps/:app_name` detail page.
 #[component]
 pub fn AppsLauncher(
     /// Host-owned open binding.
@@ -28,7 +22,6 @@ pub fn AppsLauncher(
 ) -> impl IntoView {
     let query = RwSignal::new(String::new());
     let navigate = use_navigate();
-    let open_bind: OpenBind = open.into();
 
     Effect::new(move |_| {
         if !open.get() {
@@ -45,18 +38,8 @@ pub fn AppsLauncher(
     });
 
     view! {
-        <Dialog open=open_bind>
-            <DialogSurface>
-                // testid must live inside DialogSurface (teleported).
-                <div data-testid="apps-launcher-dialog">
-                    <DialogBody>
-                        <DialogTitle>"Apps"</DialogTitle>
-                        <DialogContent>
-                            <AppsLauncherBody query=query on_select=on_select />
-                        </DialogContent>
-                    </DialogBody>
-                </div>
-            </DialogSurface>
-        </Dialog>
+        <AdaptiveSheet open=open title=|| "Apps" testid="apps-launcher-dialog" actions=|| ()>
+            <AppsLauncherBody query=query on_select=on_select />
+        </AdaptiveSheet>
     }
 }

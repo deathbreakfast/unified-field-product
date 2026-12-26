@@ -74,9 +74,13 @@ pub fn collect_floating_actions() -> Vec<&'static FloatingActionContribution> {
 }
 
 /// Viewport-pinned bottom-right config labelled [`DEFAULT_FLOATING_ACTIONS_LABEL`].
+///
+/// Each item's name shows beside its icon while the menu is open, so a phone (which
+/// has no hover tooltip) still names every action before it's tapped.
 pub fn default_floating_actions_config() -> FloatingActionsMenuConfig {
     FloatingActionsMenuConfig {
         aria_label: DEFAULT_FLOATING_ACTIONS_LABEL.to_string(),
+        persistent_tooltips: Signal::from(true),
         ..FloatingActionsMenuConfig::fixed(24.0, 24.0)
     }
 }
@@ -123,6 +127,15 @@ mod tests {
 
     inventory::submit! {
         FloatingActionContribution::new(50, "floating_actions_test_probe", render_probe)
+    }
+
+    #[test]
+    fn default_config_names_items_while_open_happy() {
+        let config = default_floating_actions_config();
+        assert!(
+            config.persistent_tooltips.get_untracked(),
+            "item names must stay visible while the menu is open"
+        );
     }
 
     #[test]

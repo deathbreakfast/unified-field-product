@@ -17,7 +17,7 @@
 //! - **Searchable app index** — Paginated grid with case-insensitive search over registered
 //!   app names and descriptions via [`AppsIndexPage`] and [`server::get_apps_page`].
 //!   [Get started](#searchable-app-index)
-//! - **App-bar Apps launcher** — Stock app-bar Apps button and typeahead dialog. Call
+//! - **App-bar Apps launcher** — Stock app-bar Apps button and its app list with typeahead. Call
 //!   [`ensure_app_bar_linked`] once at host boot. [Get started](#link-app-bar-launcher)
 //! - **App detail overview** — Per-app overview card from [`AppDetailPage`] and
 //!   [`server::get_app_overview`].
@@ -159,7 +159,7 @@
 //! ## Link app-bar launcher
 //!
 //! [`ensure_app_bar_linked`] registers the stock [`AppBarAppsButton`] and
-//! [`apps_launcher::AppsLauncher`] dialog with the product app bar. Call it once
+//! [`apps_launcher::AppsLauncher`] sheet with the product app bar. Call it once
 //! at host boot before rendering shell chrome; it invokes
 //! [`uf_product::register_app_bar_utility`] so inventory submissions survive linking.
 //!
@@ -194,7 +194,7 @@
 //! - [`AppsIndexPage`] / [`AppDetailPage`] — index grid and overview card.
 //! - [App detail extension slot](#app-detail-extension-slot) —
 //!   [`uf_product::DetailExtensionKind::UfAppDetail`] / [`uf_product::DetailExtensionContribution`].
-//! - [`mod@apps_launcher`] — Dialog typeahead ([`AppsLauncher`], [`safe_app_route_path`]).
+//! - [`mod@apps_launcher`] — Adaptive-sheet app list with typeahead ([`AppsLauncher`], [`safe_app_route_path`]).
 //! - [`mod@server`] — [`server::get_apps_page`], [`server::get_app_overview`], [`server::AppDirectoryItem`].
 //! - [`ensure_help_linked`] — seeded Help spotlight steps; call once so
 //!   inventory links into the host binary (see [`uf_help`] authoring ladder).
@@ -218,7 +218,7 @@ use leptos_router::Lazy;
 use uf_product_macros::uf_app;
 
 mod app_bar_button;
-/// App-bar Apps search launcher (Dialog / OverlayDrawer + typeahead).
+/// App-bar Apps launcher (AdaptiveSheet: Dialog at Md and up, bottom sheet below).
 pub mod apps_launcher;
 mod components;
 mod help_steps;
