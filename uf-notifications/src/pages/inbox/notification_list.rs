@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use leptos::html::Div;
 use leptos::prelude::*;
@@ -15,7 +15,7 @@ use uf_product::primitives::{
     MessageBarBody, MessageBarIntent, MessageBarLayout, Skeleton, SkeletonItem,
 };
 
-use super::notification_item::{row_day_group, DayGroup};
+use super::notification_item::{row_day_group, DayGroup, DeletedRows};
 use super::{fetch_rows, has_failed_page, InboxTab, NotificationItem, PREFERENCES_PATH};
 use crate::server::{NotificationRow, PageRequest};
 
@@ -92,13 +92,24 @@ pub fn NotificationList(
     let has_more = paged.has_more;
     let loading = paged.loading;
 
+    // Rows deleted from the ⋯ menu drop out here without a refetch, so the
+    // loaded pages and scroll position stay put.
+    let deleted = RwSignal::new(HashSet::<Uuid>::new());
+    provide_context(DeletedRows {
+        ids: deleted,
+        owner: Owner::current().unwrap_or_default(),
+    });
+
     let failed = Memo::new(move |_| items.with(|i| has_failed_page(i)));
     let rows = Memo::new(move |_| {
-        items.with(|i| {
-            i.iter()
-                .flatten()
-                .cloned()
-                .collect::<Vec<NotificationRow>>()
+        deleted.with(|gone| {
+            items.with(|i| {
+                i.iter()
+                    .flatten()
+                    .filter(|row| !gone.contains(&row.notification.notification_id))
+                    .cloned()
+                    .collect::<Vec<NotificationRow>>()
+            })
         })
     });
     let groups = Memo::new(move |_| rows.with(|r| group_rows(r, local.get())));

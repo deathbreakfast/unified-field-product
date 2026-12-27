@@ -5,7 +5,7 @@
 mod helpers;
 mod time;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use leptos::prelude::*;
 use leptos::task::spawn_local_scoped;
@@ -21,7 +21,7 @@ use uuid::Uuid;
 
 use crate::safe_url::safe_notification_nav_url;
 use crate::server::{
-    get_inbox_rows_page, mark_all_notifications_read, mark_notification_read,
+    delete_notification, get_inbox_rows_page, mark_all_notifications_read, mark_notification_read,
     mark_notification_unread, NotificationInboxFilter, NotificationReadFilter, NotificationRow,
     Page, PageRequest,
 };
@@ -93,6 +93,18 @@ pub(crate) fn show_failure_toast(
 /// Provided by the inbox page; absent in the bell.
 #[derive(Clone, Copy)]
 pub(crate) struct CountsRefresh(pub RwSignal<u64>);
+
+/// Ids deleted from the inbox in this visit. The list leaves them out at once,
+/// before the server confirms; a failed delete takes the id back out.
+/// Provided by the inbox list.
+#[derive(Clone)]
+pub(crate) struct DeletedRows {
+    /// Ids to leave out of the list.
+    pub ids: RwSignal<HashSet<Uuid>>,
+    /// The list's owner. Hiding a row disposes its component, so the delete
+    /// task and the toast's Try again run under the list instead.
+    pub owner: Owner,
+}
 
 /// Context a read change needs, read once while the component is built
 /// (event handlers and async tasks may run without a reactive owner).
@@ -220,6 +232,31 @@ pub(crate) fn set_read_state(
     });
 }
 
+/// Delete one notification, hiding its row at once. When the server refuses,
+/// the row comes back and a toast names the notification.
+pub(crate) fn delete_row(id: Uuid, title: String, deleted: DeletedRows, ctx: ReadChangeContext) {
+    let ids = deleted.ids;
+    deleted.ids.update(|ids| {
+        ids.insert(id);
+    });
+    deleted.owner.clone().with(move || {
+        spawn_local_scoped(async move {
+            if let Err(e) = delete_notification(id).await {
+                leptos::logging::warn!("Failed to delete notification: {e}");
+                let _ = ids.try_update(|ids| {
+                    ids.remove(&id);
+                });
+                let heading = format!("Couldn't delete “{title}”");
+                let retry =
+                    Callback::new(move |()| delete_row(id, title.clone(), deleted.clone(), ctx));
+                show_failure_toast(ctx.toaster, heading, "It's still in your inbox.", retry);
+            } else if let Some(CountsRefresh(counts)) = ctx.counts {
+                let _ = counts.try_update(|n| *n += 1);
+            }
+        });
+    });
+}
+
 /// A single notification row in the inbox list.
 ///
 /// Read state comes from `read_overrides` so the row updates in place when
@@ -298,12 +335,20 @@ pub fn NotificationItem(
         }
     });
 
+    let deleted = use_context::<DeletedRows>();
+    let delete = Callback::new(move |()| {
+        if let Some(deleted) = &deleted {
+            delete_row(notification_id, title.get_value(), deleted.clone(), ctx);
+        }
+    });
+
     let kind_label = StoredValue::new(kind.as_ref().map(|(_, label)| label.clone()));
     let preferences_href = kind
         .as_ref()
         .map(|(id, _)| format!("{PREFERENCES_PATH}#kind-{id}"));
     let on_menu_select = Callback::new(move |key: String| match key.as_str() {
         "toggle-read" => toggle_read.run(()),
+        "delete" => delete.run(()),
         "change-kind" => {
             if let Some(href) = &preferences_href {
                 navigate(href, NavigateOptions::default());
@@ -396,6 +441,7 @@ fn RowMenu(
                 />
             </MenuTrigger>
             <MenuItem value="toggle-read">{move || mark_read_label(is_read.get())}</MenuItem>
+            <MenuItem value="delete">"Delete"</MenuItem>
             {kind_label.map(|label| {
                 view! {
                     <Divider />

@@ -583,10 +583,63 @@ test.describe("pw-notifications-inbox", () => {
     await expect(
       page.getByRole("menuitem", { name: "Change how I get “Assigned to you”" }),
     ).toBeVisible({ timeout: 30_000 });
+    // Mark read, then Delete, then Change how I get ….
+    await expect(page.getByRole("menuitem")).toHaveText([
+      "Mark read",
+      "Delete",
+      "Change how I get “Assigned to you”",
+    ]);
     await page.getByRole("menuitem", { name: "Mark read" }).click();
     await expect(inboxRow(page, "MenuRow")).toHaveAttribute("data-read", "true", {
       timeout: 30_000,
     });
+  });
+
+  test("pw-notifications-row-delete-happy", async ({ page }) => {
+    await seedAuth(page, "authenticated_verified", {
+      notifications: [
+        { title: "DeleteMe", message: "gone soon" },
+        { title: "KeepMe", message: "stays" },
+      ],
+    });
+    await page.goto("/notifications", { waitUntil: "domcontentloaded" });
+    await waitForHydrated(page);
+    await expect(inboxRow(page, "DeleteMe")).toBeVisible({ timeout: 60_000 });
+
+    await inboxRow(page, "DeleteMe").getByTestId("notification-more").click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await expect(inboxRow(page, "DeleteMe")).toHaveCount(0, { timeout: 30_000 });
+    await expect(inboxRow(page, "KeepMe")).toBeVisible();
+
+    // The delete reached the server: it stays gone after a reload.
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitForHydrated(page);
+    await expect(inboxRow(page, "KeepMe")).toBeVisible({ timeout: 60_000 });
+    await expect(inboxRow(page, "DeleteMe")).toHaveCount(0);
+  });
+
+  test("pw-notifications-row-delete-failure-toast-sad", async ({ page }) => {
+    const title = `FailDelete-${Date.now()}`;
+    await seedAuth(page, "authenticated_verified", {
+      notifications: [{ title, message: "server says no" }],
+    });
+    await page.goto("/notifications", { waitUntil: "domcontentloaded" });
+    await waitForHydrated(page);
+    await expect(inboxRow(page, title)).toBeVisible({ timeout: 60_000 });
+
+    await page.route(/\/api\/delete_notification/, (route) =>
+      route.fulfill({ status: 500, body: "stubbed failure" }),
+    );
+    await inboxRow(page, title).getByTestId("notification-more").click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await expect(page.getByText(`Couldn't delete “${title}”`)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("It's still in your inbox.")).toBeVisible();
+    // The row comes back.
+    await expect(inboxRow(page, title)).toBeVisible({ timeout: 30_000 });
+
+    await page.unroute(/\/api\/delete_notification/);
+    await page.getByRole("button", { name: "Try again", exact: true }).click();
+    await expect(inboxRow(page, title)).toHaveCount(0, { timeout: 30_000 });
   });
 
   test("pw-notifications-phone-menu-only-happy", async ({ page }) => {

@@ -68,12 +68,18 @@ pub fn register_e2e_contacts() {
     register_contact_verification(Arc::new(E2eContactVerification));
 }
 
+/// Key for phone code hashes. A Text channel without one counts as not
+/// configured; this host is test-only, so a fixed key is fine.
+const E2E_VERIFICATION_KEY: &[u8] = b"uf-product-ui-e2e phone verification key";
+
 /// Install the fake Text channel on `builder`. Session handles are made with
 /// `with_actor` from the System handle, so they see it too.
 pub fn install_fake_text_channel(builder: ValenceBuilder) -> ValenceBuilder {
     NotificationChannels::install(
         builder,
-        NotificationChannels::new().with(Arc::new(FakeTextChannel)),
+        NotificationChannels::new()
+            .with(Arc::new(FakeTextChannel))
+            .with_verification_key(E2E_VERIFICATION_KEY),
     )
 }
 
