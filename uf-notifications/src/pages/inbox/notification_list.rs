@@ -95,7 +95,10 @@ pub fn NotificationList(
     // Rows deleted from the ⋯ menu drop out here without a refetch, so the
     // loaded pages and scroll position stay put.
     let deleted = RwSignal::new(HashSet::<Uuid>::new());
-    provide_context(DeletedRows(deleted));
+    provide_context(DeletedRows {
+        ids: deleted,
+        owner: Owner::current().unwrap_or_default(),
+    });
 
     let failed = Memo::new(move |_| items.with(|i| has_failed_page(i)));
     let rows = Memo::new(move |_| {

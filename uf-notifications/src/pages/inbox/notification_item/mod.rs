@@ -97,8 +97,14 @@ pub(crate) struct CountsRefresh(pub RwSignal<u64>);
 /// Ids deleted from the inbox in this visit. The list leaves them out at once,
 /// before the server confirms; a failed delete takes the id back out.
 /// Provided by the inbox list.
-#[derive(Clone, Copy)]
-pub(crate) struct DeletedRows(pub RwSignal<HashSet<Uuid>>);
+#[derive(Clone)]
+pub(crate) struct DeletedRows {
+    /// Ids to leave out of the list.
+    pub ids: RwSignal<HashSet<Uuid>>,
+    /// The list's owner. Hiding a row disposes its component, so the delete
+    /// task and the toast's Try again run under the list instead.
+    pub owner: Owner,
+}
 
 /// Context a read change needs, read once while the component is built
 /// (event handlers and async tasks may run without a reactive owner).
@@ -229,26 +235,25 @@ pub(crate) fn set_read_state(
 /// Delete one notification, hiding its row at once. When the server refuses,
 /// the row comes back and a toast names the notification.
 pub(crate) fn delete_row(id: Uuid, title: String, deleted: DeletedRows, ctx: ReadChangeContext) {
-    deleted.0.update(|ids| {
+    let ids = deleted.ids;
+    deleted.ids.update(|ids| {
         ids.insert(id);
     });
-    spawn_local_scoped(async move {
-        if let Err(e) = delete_notification(id).await {
-            leptos::logging::warn!("Failed to delete notification: {e}");
-            let _ = deleted.0.try_update(|ids| {
-                ids.remove(&id);
-            });
-            let heading = format!("Couldn't delete “{title}”");
-            let retry = Callback::new(move |()| delete_row(id, title.clone(), deleted, ctx));
-            show_failure_toast(
-                ctx.toaster,
-                heading,
-                "It's still in your inbox.",
-                retry,
-            );
-        } else if let Some(CountsRefresh(counts)) = ctx.counts {
-            let _ = counts.try_update(|n| *n += 1);
-        }
+    deleted.owner.clone().with(move || {
+        spawn_local_scoped(async move {
+            if let Err(e) = delete_notification(id).await {
+                leptos::logging::warn!("Failed to delete notification: {e}");
+                let _ = ids.try_update(|ids| {
+                    ids.remove(&id);
+                });
+                let heading = format!("Couldn't delete “{title}”");
+                let retry =
+                    Callback::new(move |()| delete_row(id, title.clone(), deleted.clone(), ctx));
+                show_failure_toast(ctx.toaster, heading, "It's still in your inbox.", retry);
+            } else if let Some(CountsRefresh(counts)) = ctx.counts {
+                let _ = counts.try_update(|n| *n += 1);
+            }
+        });
     });
 }
 
@@ -332,8 +337,8 @@ pub fn NotificationItem(
 
     let deleted = use_context::<DeletedRows>();
     let delete = Callback::new(move |()| {
-        if let Some(deleted) = deleted {
-            delete_row(notification_id, title.get_value(), deleted, ctx);
+        if let Some(deleted) = &deleted {
+            delete_row(notification_id, title.get_value(), deleted.clone(), ctx);
         }
     });
 
