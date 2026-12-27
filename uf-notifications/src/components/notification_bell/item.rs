@@ -49,8 +49,6 @@ pub fn NotificationBellItem(
     tab: RwSignal<String>,
     /// Bumped to refetch the unread count (and the list).
     trigger: RwSignal<u64>,
-    /// Whether to render times in the reader's local zone.
-    local: Signal<bool>,
 ) -> impl IntoView {
     let notification = row.notification.clone();
     let notification_id = notification.notification_id;
@@ -107,7 +105,7 @@ pub fn NotificationBellItem(
                         {title_view}
                     </Flex>
                     <Body1 block=true class=class_names.message_text>{message}</Body1>
-                    <NotificationMeta row=row local=local />
+                    <NotificationMeta row=row />
                 </Flex>
             </Flex>
         </ListItem>

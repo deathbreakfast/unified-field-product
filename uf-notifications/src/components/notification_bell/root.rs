@@ -1,6 +1,6 @@
 //! `NotificationBell` — the top-level composition component.
 
-use crate::pages::inbox::{fetch_rows, mark_all_read, use_local_time, PREFERENCES_PATH};
+use crate::pages::inbox::{fetch_rows, mark_all_read, PREFERENCES_PATH};
 use crate::server::{
     get_unread_count, subscribe_get_unread_count, NotificationInboxFilter, NotificationReadFilter,
     PageRequest,
@@ -73,7 +73,6 @@ fn NotificationBellAuthenticated() -> impl IntoView {
     });
 
     let count_res = Resource::new(move || trigger.get(), move |_| get_unread_count());
-    let local = use_local_time();
 
     let toaster = use_context::<uf_product::primitives::ToasterInjection>();
     let on_mark_all_read = Callback::new(move |()| {
@@ -114,7 +113,6 @@ fn NotificationBellAuthenticated() -> impl IntoView {
                 paged=paged
                 trigger=trigger
                 count_res=count_res
-                local=local
                 on_mark_all_read=on_mark_all_read
                 on_preferences=on_preferences
                 on_retry=on_retry

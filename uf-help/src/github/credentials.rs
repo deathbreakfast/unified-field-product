@@ -72,9 +72,16 @@ pub fn resolve_github_token() -> Result<String, HelpError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::{Mutex, PoisonError};
+
+    /// The token resolver is process-global, so tests that touch it run one at a time.
+    static RESOLVER_TEST_LOCK: Mutex<()> = Mutex::new(());
 
     #[test]
     fn misconfigured_when_no_token() {
+        let _guard = RESOLVER_TEST_LOCK
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         clear_github_token_resolver();
         // May pass if the developer shell already exports the env; treat either as ok.
         let _ = resolve_github_token();
@@ -82,6 +89,9 @@ mod tests {
 
     #[test]
     fn custom_resolver_wins() {
+        let _guard = RESOLVER_TEST_LOCK
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         set_github_token_resolver(|| Ok("test-token".into()));
         assert_eq!(resolve_github_token().unwrap(), "test-token");
         clear_github_token_resolver();
