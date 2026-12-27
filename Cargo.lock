@@ -5943,7 +5943,7 @@ dependencies = [
 [[package]]
 name = "uf-notifications-api"
 version = "0.3.0"
-source = "git+https://github.com/deathbreakfast/uf-notifications?branch=agent%2Funified-fiel-fub-cfe9#3e469bc85ff9d62f19f0a38cac7fc5eefb838e8b"
+source = "git+https://github.com/deathbreakfast/uf-notifications?branch=agent%2Funified-fiel-fub-cfe9#3355d0745bfbb62b4a4be43d51abb3c38d4bd798"
 dependencies = [
  "axum",
  "chrono",
@@ -5966,7 +5966,7 @@ dependencies = [
 [[package]]
 name = "uf-notifications-core"
 version = "0.3.0"
-source = "git+https://github.com/deathbreakfast/uf-notifications?branch=agent%2Funified-fiel-fub-cfe9#3e469bc85ff9d62f19f0a38cac7fc5eefb838e8b"
+source = "git+https://github.com/deathbreakfast/uf-notifications?branch=agent%2Funified-fiel-fub-cfe9#3355d0745bfbb62b4a4be43d51abb3c38d4bd798"
 dependencies = [
  "anyhow",
  "async-trait",
