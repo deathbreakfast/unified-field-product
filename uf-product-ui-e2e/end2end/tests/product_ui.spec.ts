@@ -682,11 +682,29 @@ test.describe("pw-auth-gates", () => {
     await waitForHydrated(page);
     await expect(page.getByTestId("permission-required-empty-state")).toBeAttached();
     await expect(page.getByRole("dialog")).toBeVisible({ timeout: 60_000 });
-    // No Gauge permissions page on this host: no Request Permission, and the gate says who to ask.
-    await expect(
-      page.getByText("Ask someone who manages permissions on this site to grant it."),
-    ).toBeVisible();
+    // No Gauge permissions page on this host, so no Request Permission button to a missing page.
+    // The host shares a request port instead, so the gate asks in place.
     await expect(page.getByRole("button", { name: "Request Permission" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Request access" })).toBeVisible();
+    await expect(page.getByText(/^Request it here\./)).toBeVisible();
+  });
+
+  test("pw-auth-gate-request-access-in-place-happy", async ({ page }) => {
+    await seedAuth(page, "authenticated_verified");
+    await page.goto("/");
+    await waitForHydrated(page);
+    await page.getByTestId("nav-gate-permission").click();
+    await expect(page).toHaveURL(/\/gate\/permission$/);
+    await page.getByRole("button", { name: "Request access" }).click({ timeout: 60_000 });
+    await expect(page.getByTestId("permission-request-target")).toContainText("e2e.permission.deny", {
+      timeout: 30_000,
+    });
+    await page.getByTestId("permission-request-reason").locator("textarea").fill("Reviewing gate copy");
+    await page.getByTestId("permission-request-send").click();
+    // The gate comes back with the request marked sent, still on the gated page.
+    await expect(page.getByTestId("permission-request-sent")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("You need the e2e.permission.deny permission")).toBeVisible();
+    await expect(page).toHaveURL(/\/gate\/permission$/);
   });
 
   test("pw-auth-gate-esc-closes-sad", async ({ page }) => {
@@ -781,6 +799,18 @@ test.describe("pw-apps", () => {
     await expect(page.getByTestId("app-card-apps")).toBeVisible({ timeout: 30_000 });
   });
 
+  test("pw-apps-card-open-goes-to-app-happy", async ({ page }) => {
+    await seedAuth(page, "authenticated_verified");
+    await page.goto("/apps", { waitUntil: "domcontentloaded" });
+    await waitForHydrated(page);
+    const card = page.getByTestId("app-card-welcome");
+    await expect(card).toBeVisible({ timeout: 60_000 });
+    await expect(card.getByRole("link", { name: /^About / })).toHaveAttribute("href", "/apps/welcome");
+    // Open skips the details page and goes straight to the app.
+    await card.getByRole("link", { name: /^Open / }).click();
+    await expect(page).toHaveURL(/\/welcome$/, { timeout: 60_000 });
+  });
+
   test("pw-apps-index-first-page-failed-sad", async ({ page }) => {
     await seedAuth(page, "authenticated_verified");
     // Fail the browser's first-page fetch; open the directory client-side so it runs here.
@@ -808,7 +838,7 @@ test.describe("pw-apps", () => {
     await expect(page.getByTestId("app-card-apps")).toBeVisible({
       timeout: 60_000,
     });
-    await page.getByTestId("app-card-apps").getByRole("link", { name: /open/i }).click();
+    await page.getByTestId("app-card-apps").getByRole("link", { name: /^About / }).click();
     await expect(page.getByTestId("app-detail-page")).toBeVisible({
       timeout: 60_000,
     });
@@ -832,7 +862,7 @@ test.describe("pw-apps", () => {
     await expect(page.getByTestId("app-card-apps")).toBeVisible({
       timeout: 60_000,
     });
-    await page.getByTestId("app-card-apps").getByRole("link", { name: /open/i }).click();
+    await page.getByTestId("app-card-apps").getByRole("link", { name: /^About / }).click();
     await expect(page.getByTestId("app-detail-page")).toBeVisible({
       timeout: 60_000,
     });
@@ -875,7 +905,7 @@ test.describe("pw-apps", () => {
     });
     await page
       .getByTestId("app-card-welcome")
-      .getByRole("link", { name: /open/i })
+      .getByRole("link", { name: /^About / })
       .click();
     await expect(page.getByTestId("app-detail-page")).toBeVisible({
       timeout: 60_000,
@@ -907,7 +937,7 @@ test.describe("pw-apps", () => {
 
     await page.goto("/apps", { waitUntil: "domcontentloaded" });
     await waitForHydrated(page);
-    await page.getByTestId("app-card-apps").getByRole("link", { name: /open/i }).click();
+    await page.getByTestId("app-card-apps").getByRole("link", { name: /^About / }).click();
     await expect(page.getByTestId("app-detail-page")).toBeVisible({
       timeout: 60_000,
     });
@@ -917,7 +947,7 @@ test.describe("pw-apps", () => {
 
     await page.goto("/apps", { waitUntil: "domcontentloaded" });
     await waitForHydrated(page);
-    await page.getByTestId("app-card-welcome").getByRole("link", { name: /open/i }).click();
+    await page.getByTestId("app-card-welcome").getByRole("link", { name: /^About / }).click();
     await expect(page.getByTestId("app-detail-page")).toBeVisible({
       timeout: 60_000,
     });

@@ -14,6 +14,7 @@ use super::access_gate::{publish_access_gate, AccessGateDialog};
 use super::referer::{auth_signin_href, auth_signup_href};
 use crate::components::{EMPTYSTATE_LOCK_ILLUSTRATION, EMPTYSTATE_SIGNIN_ILLUSTRATION};
 use crate::paths::GateRoutes;
+use crate::permissions::{PermissionRequestDialog, PermissionRequestTarget, RequestSentNotice};
 use crate::primitives::{Button, ButtonAppearance};
 
 // Prefer direct backend eval on SSR (same request context as
@@ -193,11 +194,38 @@ fn denied_message(permission: &str) -> String {
     format!("You need the {permission} permission")
 }
 
-fn denied_description(permissions_page: bool) -> &'static str {
-    if permissions_page {
-        "Request it from the permissions page, or ask someone who manages permissions on this site."
-    } else {
-        "Ask someone who manages permissions on this site to grant it."
+/// How the permission gate lets the member ask for the permission.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DeniedAsk {
+    /// The host shared a request port: Request access opens the dialog in place.
+    InPlace,
+    /// No port, but the host mounts Gauge's permissions page: Request Permission opens it.
+    PermissionsPage,
+    /// Neither: say who to ask.
+    AskSomeone,
+}
+
+impl DeniedAsk {
+    const fn pick(has_port: bool, permissions_page: bool) -> Self {
+        if has_port {
+            Self::InPlace
+        } else if permissions_page {
+            Self::PermissionsPage
+        } else {
+            Self::AskSomeone
+        }
+    }
+
+    const fn description(self) -> &'static str {
+        match self {
+            Self::InPlace => {
+                "Request it here. Someone who manages permissions on this site will review it."
+            }
+            Self::PermissionsPage => {
+                "Request it from the permissions page, or ask someone who manages permissions on this site."
+            }
+            Self::AskSomeone => "Ask someone who manages permissions on this site to grant it.",
+        }
     }
 }
 
@@ -217,13 +245,23 @@ mod gate_copy_tests {
             "You need the e2e.permission.deny permission"
         );
         assert!(email_description(true).contains("Account Settings"));
-        assert!(denied_description(true).contains("permissions page"));
+        assert_eq!(DeniedAsk::pick(true, false), DeniedAsk::InPlace);
+        assert_eq!(DeniedAsk::pick(true, true), DeniedAsk::InPlace);
+        assert!(DeniedAsk::InPlace
+            .description()
+            .starts_with("Request it here"));
+        assert!(DeniedAsk::pick(false, true)
+            .description()
+            .contains("permissions page"));
     }
 
     #[test]
     fn gate_copy_without_mounted_route_points_elsewhere_sad() {
         assert!(email_description(false).contains("aren't on this site"));
-        assert!(!denied_description(false).contains("permissions page"));
+        assert_eq!(DeniedAsk::pick(false, false), DeniedAsk::AskSomeone);
+        assert!(!DeniedAsk::AskSomeone
+            .description()
+            .contains("permissions page"));
         assert!(CHECK_FAILED.starts_with("Couldn't check your access"));
     }
 }
@@ -360,15 +398,40 @@ fn permission_denied_gate(
     permission_name: &'static str,
     routes: GateRoutes,
 ) -> AnyView {
-    view! {
-        <AccessGateDialog
-            test_id="permission-required-empty-state"
-            message=denied_message(permission_name)
-            description=denied_description(routes.permissions)
-            illustration_src=EMPTYSTATE_LOCK_ILLUSTRATION
-            illustration_alt="Permission required"
-        >
-            {routes.permissions.then(|| view! {
+    let port = crate::permissions::use_permission_request_port();
+    let ask = DeniedAsk::pick(port.is_some(), routes.permissions);
+    let request_open = RwSignal::new(false);
+    let sent = RwSignal::new(false);
+    let request_dialog = port.map(|port| {
+        view! {
+            <PermissionRequestDialog
+                open=request_open
+                port=port
+                target=PermissionRequestTarget::permission(permission_name, permission_name)
+                on_sent=Callback::new(move |()| sent.set(true))
+            />
+        }
+    });
+    let action = move || match ask {
+        DeniedAsk::InPlace => view! {
+            <Show
+                when=move || sent.get()
+                fallback=move || view! {
+                    <Button
+                        appearance=ButtonAppearance::Primary
+                        on_click=Callback::new(move |_| request_open.set(true))
+                    >
+                        "Request access"
+                    </Button>
+                }
+            >
+                <RequestSentNotice />
+            </Show>
+        }
+        .into_any(),
+        DeniedAsk::PermissionsPage => {
+            let navigate = navigate.clone();
+            view! {
                 <Button
                     appearance=ButtonAppearance::Primary
                     on_click=Callback::new(move |_| {
@@ -377,8 +440,23 @@ fn permission_denied_gate(
                 >
                     "Request Permission"
                 </Button>
-            })}
+            }
+            .into_any()
+        }
+        DeniedAsk::AskSomeone => ().into_any(),
+    };
+    view! {
+        <AccessGateDialog
+            test_id="permission-required-empty-state"
+            message=denied_message(permission_name)
+            description=ask.description()
+            illustration_src=EMPTYSTATE_LOCK_ILLUSTRATION
+            illustration_alt="Permission required"
+            paused=request_open
+        >
+            {action()}
         </AccessGateDialog>
+        {request_dialog}
     }
     .into_any()
 }
@@ -418,7 +496,9 @@ fn permission_check_failed_gate(retry: Callback<()>) -> AnyView {
 /// title for the path) or the permission it checks. Account Settings and Request
 /// Permission show only when the host mounts `/user/account-settings` or
 /// `/permission/permissions` (see [`crate::paths::get_gate_routes`]); otherwise the
-/// gate says what to do instead. Esc, Close and Take me back all leave the gate.
+/// gate says what to do instead. When the host shared a request port
+/// ([`crate::permissions::provide_permission_request_port`]), the permission gate offers
+/// Request access, which opens [`crate::permissions::PermissionRequestDialog`] in place. Esc, Close and Take me back all leave the gate.
 ///
 /// Anonymous **Sign In** / **Sign Up** open the shell [`crate::AuthDialogController`]
 /// when [`crate::provide_auth_dialog_controller`] ran under `UnifiedFieldShellLayout`

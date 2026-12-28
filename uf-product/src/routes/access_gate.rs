@@ -99,6 +99,10 @@ pub(super) fn AccessGateDialog(
     /// Error text; when set, shown in an error `MessageBar` in place of the empty state.
     #[prop(optional, into)]
     error: Option<String>,
+    /// While true, the gate steps aside (closes without leaving) for another dialog the
+    /// gate opened, such as the permission request dialog, and comes back after.
+    #[prop(optional, into)]
+    paused: MaybeProp<bool>,
     /// Primary / secondary CTAs besides Take me back.
     #[prop(optional)]
     children: Option<Children>,
@@ -107,15 +111,17 @@ pub(super) fn AccessGateDialog(
     let dismissed = RwSignal::new(false);
     let navigate = use_navigate();
     let auth_dialog = crate::use_auth_dialog_controller();
-    // Yield to the app-bar AuthDialog so the two modals don't stack.
-    if let Some(auth_dialog) = auth_dialog {
-        Effect::new(move |_| {
-            if dismissed.get() {
-                return;
-            }
-            open.set(!auth_dialog.open().get());
-        });
-    }
+    // Yield to the app-bar AuthDialog, or to a dialog the gate opened, so modals don't stack.
+    let yielded = move || {
+        paused.get().unwrap_or(false) || auth_dialog.is_some_and(|dialog| dialog.open().get())
+    };
+    Effect::new(move |_| {
+        let step_aside = yielded();
+        if dismissed.get() {
+            return;
+        }
+        open.set(!step_aside);
+    });
     let leave = Callback::new(move |()| {
         if dismissed.get_untracked() {
             return;
@@ -125,11 +131,11 @@ pub(super) fn AccessGateDialog(
         crate::nav::navigate_back_or("/", &navigate);
     });
     // Esc closes the Dialog by setting `open` to false. Treat that as leaving, unless
-    // the gate only stepped aside for the AuthDialog.
+    // the gate only stepped aside for another dialog.
     Effect::new(move |was_open: Option<bool>| {
         let is_open = open.get();
-        let yielded = auth_dialog.is_some_and(|dialog| dialog.open().get_untracked());
-        if was_open == Some(true) && !is_open && !yielded {
+        let stepped_aside = untrack(yielded);
+        if was_open == Some(true) && !is_open && !stepped_aside {
             leave.run(());
         }
         is_open

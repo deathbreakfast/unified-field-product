@@ -121,11 +121,25 @@ pub fn App() -> impl IntoView {
     }
 }
 
+/// Request port for the access gates on this host: accepts every request, so the
+/// permission gate's Request access can be exercised end to end.
+struct GateRequestPort;
+
+impl uf_product::permissions::PermissionRequestPort for GateRequestPort {
+    fn submit(
+        &self,
+        _draft: uf_product::permissions::PermissionRequestDraft,
+    ) -> uf_product::permissions::PortFuture<()> {
+        Box::pin(async { Ok(()) })
+    }
+}
+
 #[component]
 fn ChromeShell() -> impl IntoView {
     let selected_value = RwSignal::new(None::<String>);
     let open_categories = RwSignal::new(Vec::<String>::new());
     provide_app_bar_trail();
+    uf_product::permissions::provide_permission_request_port(std::sync::Arc::new(GateRequestPort));
 
     view! {
         <UnifiedFieldShellLayout>

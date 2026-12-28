@@ -16,6 +16,7 @@
 //! | Ask for a permission or group in place | [`PermissionRequestDialog`], [`PermissionRequestPort`] |
 //! | Show that a request went out | [`RequestSentNotice`] |
 //! | Open the dialog from a link (`?request=1&for=`) | [`wants_request_dialog`], [`requested_for_handle`] |
+//! | Let access gates offer Request access | [`provide_permission_request_port`], [`use_permission_request_port`] |
 //!
 //! # Example
 //!
@@ -112,7 +113,8 @@ pub use backend::{
 pub use backend::check_permission_by_name;
 pub(crate) use request_dialog::join_names;
 pub use request_dialog::{
-    request_goes_to_caption, requested_for_handle, wants_request_dialog, PermissionRequestDialog,
+    provide_permission_request_port, request_goes_to_caption, requested_for_handle,
+    use_permission_request_port, wants_request_dialog, PermissionRequestDialog,
     PermissionRequestDraft, PermissionRequestPort, PermissionRequestTarget,
     PermissionRequestTargetKind, PortFuture, RequestSentNotice, ServiceUserChoice,
 };
