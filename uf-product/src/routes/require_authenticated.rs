@@ -7,13 +7,14 @@ use crate::permissions::eval_permission_by_name;
 use crate::{AuthContext, AuthSession};
 use leptos::prelude::*;
 use leptos::tachys::view::any_view::{AnyView, IntoAny};
-use leptos::task::spawn_local;
 use leptos_router::hooks::{use_location, use_navigate};
 use leptos_router::NavigateOptions;
 
 use super::access_gate::{publish_access_gate, AccessGateDialog};
 use super::referer::{auth_signin_href, auth_signup_href};
 use crate::components::{EMPTYSTATE_LOCK_ILLUSTRATION, EMPTYSTATE_SIGNIN_ILLUSTRATION};
+use crate::paths::GateRoutes;
+use crate::permissions::{PermissionRequestDialog, PermissionRequestTarget, RequestSentNotice};
 use crate::primitives::{Button, ButtonAppearance};
 
 // Prefer direct backend eval on SSR (same request context as
@@ -27,12 +28,6 @@ async fn has_permission_by_name(name: String) -> Result<bool, ServerFnError> {
     {
         check_permission_by_name(name).await
     }
-}
-
-fn resolve_permission_id_by_name(
-    _name: String,
-) -> std::future::Ready<Result<Option<String>, ServerFnError>> {
-    std::future::ready(Ok(None))
 }
 
 /// Fail-closed interpretation of a completed permission Resource result.
@@ -173,11 +168,131 @@ mod current_path_tests {
     }
 }
 
+/// Fallback page name when neither the route nor the app bar names the page.
+const UNNAMED_PAGE: &str = "this page";
+const SIGNIN_DESCRIPTION: &str =
+    "This page needs an account. Sign in or create one, then you'll come back here.";
+const CHECK_FAILED: &str = "Couldn't check your access. Try again in a moment.";
+
+fn signin_message(page: &str) -> String {
+    format!("Sign in to open {page}")
+}
+
+fn email_message(page: &str) -> String {
+    format!("Verify your email to open {page}")
+}
+
+fn email_description(account_settings: bool) -> &'static str {
+    if account_settings {
+        "Open the verification link we sent to your address, or send a new one from Account Settings."
+    } else {
+        "Open the verification link we sent to your address. Account settings aren't on this site."
+    }
+}
+
+fn denied_message(permission: &str) -> String {
+    format!("You need the {permission} permission")
+}
+
+/// How the permission gate lets the member ask for the permission.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DeniedAsk {
+    /// The host shared a request port: Request access opens the dialog in place.
+    InPlace,
+    /// No port, but the host mounts Gauge's permissions page: Request Permission opens it.
+    PermissionsPage,
+    /// Neither: say who to ask.
+    AskSomeone,
+}
+
+impl DeniedAsk {
+    const fn pick(has_port: bool, permissions_page: bool) -> Self {
+        if has_port {
+            Self::InPlace
+        } else if permissions_page {
+            Self::PermissionsPage
+        } else {
+            Self::AskSomeone
+        }
+    }
+
+    const fn description(self) -> &'static str {
+        match self {
+            Self::InPlace => {
+                "Request it here. Someone who manages permissions on this site will review it."
+            }
+            Self::PermissionsPage => {
+                "Request it from the permissions page, or ask someone who manages permissions on this site."
+            }
+            Self::AskSomeone => "Ask someone who manages permissions on this site to grant it.",
+        }
+    }
+}
+
+#[cfg(test)]
+mod gate_copy_tests {
+    use super::*;
+
+    #[test]
+    fn gate_copy_names_page_and_permission_happy_path() {
+        assert_eq!(signin_message("Welcome"), "Sign in to open Welcome");
+        assert_eq!(
+            email_message("Email gate"),
+            "Verify your email to open Email gate"
+        );
+        assert_eq!(
+            denied_message("e2e.permission.deny"),
+            "You need the e2e.permission.deny permission"
+        );
+        assert!(email_description(true).contains("Account Settings"));
+        assert_eq!(DeniedAsk::pick(true, false), DeniedAsk::InPlace);
+        assert_eq!(DeniedAsk::pick(true, true), DeniedAsk::InPlace);
+        assert!(DeniedAsk::InPlace
+            .description()
+            .starts_with("Request it here"));
+        assert!(DeniedAsk::pick(false, true)
+            .description()
+            .contains("permissions page"));
+    }
+
+    #[test]
+    fn gate_copy_without_mounted_route_points_elsewhere_sad() {
+        assert!(email_description(false).contains("aren't on this site"));
+        assert_eq!(DeniedAsk::pick(false, false), DeniedAsk::AskSomeone);
+        assert!(!DeniedAsk::AskSomeone
+            .description()
+            .contains("permissions page"));
+        assert!(CHECK_FAILED.starts_with("Couldn't check your access"));
+    }
+}
+
+/// The page's name for gate copy: the `page_name` prop, else the title the app bar
+/// published for this path, else "this page".
+fn page_name_signal(page_name: Option<&'static str>, pathname: Memo<String>) -> Signal<String> {
+    #[cfg(any(feature = "hydrate", feature = "ssr", feature = "preview"))]
+    let titles = use_context::<crate::telemetry::CurrentPageTitle>();
+    Signal::derive(move || {
+        if let Some(name) = page_name {
+            return name.to_string();
+        }
+        #[cfg(any(feature = "hydrate", feature = "ssr", feature = "preview"))]
+        if let Some(title) = titles
+            .and_then(|t| t.tracked_title_for(&pathname.get()))
+            .filter(|t| !t.trim().is_empty())
+        {
+            return title;
+        }
+        let _ = pathname;
+        UNNAMED_PAGE.to_string()
+    })
+}
+
 fn anonymous_gate(
     navigate: impl Fn(&str, NavigateOptions) + Clone + Send + Sync + 'static,
     auth_dialog: Option<crate::AuthDialogController>,
     location_pathname: Memo<String>,
     location_search: Memo<String>,
+    page: Signal<String>,
 ) -> AnyView {
     let nav_signin = navigate.clone();
     let nav_signup = navigate;
@@ -188,8 +303,8 @@ fn anonymous_gate(
     view! {
         <AccessGateDialog
             test_id="auth-required-empty-state"
-            message="Sign in required"
-            description="Sign in or create an account to continue."
+            message=Signal::derive(move || signin_message(&page.get()))
+            description=SIGNIN_DESCRIPTION
             illustration_src=EMPTYSTATE_SIGNIN_ILLUSTRATION
             illustration_alt="Sign in required"
         >
@@ -239,23 +354,27 @@ fn anonymous_gate(
 
 fn email_verification_gate(
     navigate: impl Fn(&str, NavigateOptions) + Clone + Send + Sync + 'static,
+    page: Signal<String>,
+    routes: GateRoutes,
 ) -> AnyView {
     view! {
         <AccessGateDialog
             test_id="email-verification-required-empty-state"
-            message="Email verification required"
-            description="Verify your email in account settings to continue."
+            message=Signal::derive(move || email_message(&page.get()))
+            description=email_description(routes.account_settings)
             illustration_src=EMPTYSTATE_SIGNIN_ILLUSTRATION
             illustration_alt="Email verification required"
         >
-            <Button
-                appearance=ButtonAppearance::Primary
-                on_click=Callback::new(move |_| {
-                    navigate(crate::paths::USER_ACCOUNT_SETTINGS, NavigateOptions::default())
-                })
-            >
-                "Account Settings"
-            </Button>
+            {routes.account_settings.then(|| view! {
+                <Button
+                    appearance=ButtonAppearance::Primary
+                    on_click=Callback::new(move |_| {
+                        navigate(crate::paths::USER_ACCOUNT_SETTINGS, NavigateOptions::default())
+                    })
+                >
+                    "Account Settings"
+                </Button>
+            })}
         </AccessGateDialog>
     }
     .into_any()
@@ -277,27 +396,87 @@ fn permission_checking_gate() -> AnyView {
 fn permission_denied_gate(
     navigate: impl Fn(&str, NavigateOptions) + Clone + Send + Sync + 'static,
     permission_name: &'static str,
+    routes: GateRoutes,
 ) -> AnyView {
+    let port = crate::permissions::use_permission_request_port();
+    let ask = DeniedAsk::pick(port.is_some(), routes.permissions);
+    let request_open = RwSignal::new(false);
+    let sent = RwSignal::new(false);
+    let request_dialog = port.map(|port| {
+        view! {
+            <PermissionRequestDialog
+                open=request_open
+                port=port
+                target=PermissionRequestTarget::permission(permission_name, permission_name)
+                on_sent=Callback::new(move |()| sent.set(true))
+            />
+        }
+    });
+    let action = move || match ask {
+        DeniedAsk::InPlace => view! {
+            <Show
+                when=move || sent.get()
+                fallback=move || view! {
+                    <Button
+                        appearance=ButtonAppearance::Primary
+                        on_click=Callback::new(move |_| request_open.set(true))
+                    >
+                        "Request access"
+                    </Button>
+                }
+            >
+                <RequestSentNotice />
+            </Show>
+        }
+        .into_any(),
+        DeniedAsk::PermissionsPage => {
+            let navigate = navigate.clone();
+            view! {
+                <Button
+                    appearance=ButtonAppearance::Primary
+                    on_click=Callback::new(move |_| {
+                        navigate(crate::paths::PERMISSION_PERMISSIONS, NavigateOptions::default())
+                    })
+                >
+                    "Request Permission"
+                </Button>
+            }
+            .into_any()
+        }
+        DeniedAsk::AskSomeone => ().into_any(),
+    };
     view! {
         <AccessGateDialog
             test_id="permission-required-empty-state"
-            message="Permission required"
-            description="You need additional access to view this content."
+            message=denied_message(permission_name)
+            description=ask.description()
             illustration_src=EMPTYSTATE_LOCK_ILLUSTRATION
             illustration_alt="Permission required"
+            paused=request_open
+        >
+            {action()}
+        </AccessGateDialog>
+        {request_dialog}
+    }
+    .into_any()
+}
+
+/// A permission check that failed (not a denial): say so, with Try again.
+fn permission_check_failed_gate(retry: Callback<()>) -> AnyView {
+    view! {
+        <AccessGateDialog
+            test_id="permission-check-failed"
+            message="Couldn't check your access"
+            description=CHECK_FAILED
+            error=CHECK_FAILED
+            illustration_src=EMPTYSTATE_LOCK_ILLUSTRATION
+            illustration_alt="Permission check failed"
         >
             <Button
                 appearance=ButtonAppearance::Primary
-                on_click=Callback::new(move |_| {
-                    let navigate = navigate.clone();
-                    let permission_name = permission_name.to_string();
-                    spawn_local(async move {
-                        let _ = resolve_permission_id_by_name(permission_name).await;
-                        navigate(crate::paths::PERMISSION_PERMISSIONS, NavigateOptions::default());
-                    });
-                })
+                on_click=Callback::new(move |_| retry.run(()))
             >
-                "Request Permission"
+                "Try again"
             </Button>
         </AccessGateDialog>
     }
@@ -313,8 +492,13 @@ fn permission_denied_gate(
 /// - signed-in user with a named permission.
 ///
 /// When the requirement is not met, Orbital renders a guided empty-state instead of
-/// a blank page. For example, anonymous users are prompted to sign in, while users
-/// missing a permission get a shortcut into the permission-management UI.
+/// a blank page. Each gate names the page (the `page_name` prop, else the app bar's
+/// title for the path) or the permission it checks. Account Settings and Request
+/// Permission show only when the host mounts `/user/account-settings` or
+/// `/permission/permissions` (see [`crate::paths::get_gate_routes`]); otherwise the
+/// gate says what to do instead. When the host shared a request port
+/// ([`crate::permissions::provide_permission_request_port`]), the permission gate offers
+/// Request access, which opens [`crate::permissions::PermissionRequestDialog`] in place. Esc, Close and Take me back all leave the gate.
 ///
 /// Anonymous **Sign In** / **Sign Up** open the shell [`crate::AuthDialogController`]
 /// when [`crate::provide_auth_dialog_controller`] ran under `UnifiedFieldShellLayout`
@@ -370,8 +554,9 @@ fn permission_denied_gate(
 /// }
 /// ```
 ///
-/// Named permission gates fail closed until Gauge is wired: only an explicit
-/// allow from the permission check grants access; transport errors deny.
+/// Named permission gates fail closed: only an explicit allow from the permission
+/// check grants access. A check that errors shows its own message with Try again,
+/// not the denial gate, and still keeps the page hidden.
 #[component]
 pub fn RequireAuthenticated(
     /// Whether requires email verification is enabled.
@@ -380,6 +565,10 @@ pub fn RequireAuthenticated(
     /// Optional permission name.
     #[prop(optional)]
     permission_name: Option<&'static str>,
+    /// Name of the gated page for the gate's message. Defaults to the title the app
+    /// bar shows for this path, or "this page".
+    #[prop(optional)]
+    page_name: Option<&'static str>,
     /// Child content rendered inside the component.
     children: ChildrenFn,
 ) -> impl IntoView {
@@ -403,6 +592,23 @@ pub fn RequireAuthenticated(
             }
         },
     );
+    // Only the email and permission gates need to know which routes the host mounts.
+    let gate_routes = Resource::new(
+        move || match gate.get() {
+            GateAuth::Authenticated { email_verified, .. } => {
+                (requires_email_verification && !email_verified) || permission_name.is_some()
+            }
+            GateAuth::Anonymous => false,
+        },
+        |needed| async move {
+            if needed {
+                crate::paths::get_gate_routes().await.unwrap_or_default()
+            } else {
+                GateRoutes::default()
+            }
+        },
+    );
+    let page = page_name_signal(page_name, location_pathname);
     // Session expired mid-request: reopen sign-in once the refresh lands anonymous.
     if let Some(expiry) = session_expiry {
         let navigate = navigate.clone();
@@ -438,12 +644,17 @@ pub fn RequireAuthenticated(
                         auth_dialog,
                         location_pathname,
                         location_search,
+                        page,
                     )
                 }
                 GateAuth::Authenticated { email_verified, .. } => {
                     if requires_email_verification && !email_verified {
                         publish_access_gate(true);
-                        email_verification_gate(navigate.clone())
+                        email_verification_gate(
+                            navigate.clone(),
+                            page,
+                            gate_routes.get().unwrap_or_default(),
+                        )
                     } else if let Some(permission_name) = permission_name {
                         match permission_check.get() {
                             None => {
@@ -454,9 +665,22 @@ pub fn RequireAuthenticated(
                                 publish_access_gate(false);
                                 children().into_any()
                             }
-                            Some(_) => {
+                            Some(Err(err)) => {
+                                leptos::logging::error!(
+                                    "permission check for {permission_name} failed: {err}"
+                                );
                                 publish_access_gate(true);
-                                permission_denied_gate(navigate.clone(), permission_name)
+                                permission_check_failed_gate(Callback::new(move |()| {
+                                    permission_check.refetch();
+                                }))
+                            }
+                            Some(Ok(_)) => {
+                                publish_access_gate(true);
+                                permission_denied_gate(
+                                    navigate.clone(),
+                                    permission_name,
+                                    gate_routes.get().unwrap_or_default(),
+                                )
                             }
                         }
                     } else {

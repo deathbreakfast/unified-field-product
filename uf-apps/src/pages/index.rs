@@ -1,10 +1,14 @@
 use leptos::prelude::*;
 use turf::inline_style_sheet_values;
 use uf_product::components::{
-    AutoGrid, Caption1, ContentContainer, EmptyState, FlexGap, OrbitalInfiniteScroll,
-    OrbitalInfiniteScrollEmptyView, OrbitalInfiniteScrollEndView, EMPTYSTATE_SAD_DOG_ILLUSTRATION,
+    AutoGrid, Caption1, ContentContainer, EmptyState, EmptyStateCallToAction, FlexGap,
+    OrbitalInfiniteScroll, OrbitalInfiniteScrollEmptyView, OrbitalInfiniteScrollEndView,
+    EMPTYSTATE_SAD_DOG_ILLUSTRATION,
 };
-use uf_product::primitives::{Flex, FlexAlign, FlexJustify};
+use uf_product::primitives::{
+    Button, ButtonAppearance, Flex, FlexAlign, FlexJustify, MessageBar, MessageBarActions,
+    MessageBarBody, MessageBarIntent, MessageBarLayout,
+};
 
 use crate::components::{AppCard, AppSearchInput};
 use crate::server::{get_apps_page, APPS_PAGE_SIZE};
@@ -13,12 +17,16 @@ use crate::server::{get_apps_page, APPS_PAGE_SIZE};
 ///
 /// Wires the index search input to [`crate::server::get_apps_page`] through
 /// [`uf_product::components::OrbitalInfiniteScroll`]. Re-mounts the scroll
-/// host when the query changes so offset resets. Empty results use
-/// [`uf_product::components::EmptyState`].
+/// host when the query changes so offset resets. A search with no match gets its own
+/// empty state with Clear search, an empty registry says no apps are registered, and a
+/// failed page shows an error with Try again.
 #[component]
 pub fn AppsIndexPage() -> impl IntoView {
     crate::help_steps::ensure_help_steps_linked();
     let query = RwSignal::new(String::new());
+    // Set when a page fails to load; Try again clears it and bumps `attempt` to remount.
+    let load_failed = RwSignal::new(false);
+    let attempt = RwSignal::new(0_u32);
 
     // Fill the shell main scrollport so the infinite-scroll viewport can use height: 100%
     // instead of a magic `100dvh - Npx` that leaves a bottom gap.
@@ -55,19 +63,50 @@ pub fn AppsIndexPage() -> impl IntoView {
             <Flex vertical=true fill=true full_width=true gap=FlexGap::Medium>
                 <AppSearchInput value=query />
 
-                // Re-mount the infinite scroll when the search query changes.
+                // Re-mount the infinite scroll when the search query changes or on Try again.
                 {move || {
+                    attempt.track();
+                    if load_failed.get() {
+                        return view! {
+                            <MessageBar
+                                intent=MessageBarIntent::Error
+                                layout=MessageBarLayout::Multiline
+                                attr:data-testid="apps-index-error"
+                            >
+                                <MessageBarBody>"Couldn't load the apps. Try again in a moment."</MessageBarBody>
+                                <MessageBarActions>
+                                    <Button
+                                        appearance=ButtonAppearance::Secondary
+                                        on_click=Callback::new(move |_| {
+                                            load_failed.set(false);
+                                            attempt.update(|n| *n += 1);
+                                        })
+                                    >
+                                        "Try again"
+                                    </Button>
+                                </MessageBarActions>
+                            </MessageBar>
+                        }
+                        .into_any();
+                    }
                     let current_query = query.get();
                     let q = if current_query.trim().is_empty() {
                         None
                     } else {
-                        Some(current_query)
+                        Some(current_query.clone())
                     };
                     let fetch_apps = move |offset: u32, limit: u32| {
-                        get_apps_page(offset, limit, q.clone())
+                        let page = get_apps_page(offset, limit, q.clone());
+                        async move {
+                            let result = page.await;
+                            if let Err(err) = &result {
+                                leptos::logging::error!("apps directory: failed to load a page: {err}");
+                                load_failed.set(true);
+                            }
+                            result
+                        }
                     };
                     let scroll_host = class_names.scroll_host.to_string();
-
                     view! {
                         <Flex vertical=true fill=true full_width=true class=scroll_host>
                             <OrbitalInfiniteScroll
@@ -77,12 +116,7 @@ pub fn AppsIndexPage() -> impl IntoView {
                                 let:items
                             >
                                 <OrbitalInfiniteScrollEmptyView slot>
-                                    <EmptyState
-                                        message="No apps registered"
-                                        description="Installed apps will appear here."
-                                        illustration_src=EMPTYSTATE_SAD_DOG_ILLUSTRATION
-                                        illustration_alt="No apps"
-                                    />
+                                    {apps_empty_view(current_query.clone(), query)}
                                 </OrbitalInfiniteScrollEmptyView>
                                 <OrbitalInfiniteScrollEndView slot>
                                     <Flex justify=FlexJustify::Center align=FlexAlign::Center full_width=true>
@@ -110,8 +144,66 @@ pub fn AppsIndexPage() -> impl IntoView {
                             </OrbitalInfiniteScroll>
                         </Flex>
                     }
+                    .into_any()
                 }}
             </Flex>
         </ContentContainer>
+    }
+}
+
+/// What the directory shows with no apps: a no-match state with Clear search when a
+/// query is set, otherwise the empty-registry state.
+fn apps_empty_view(current_query: String, query: RwSignal<String>) -> AnyView {
+    if current_query.trim().is_empty() {
+        return view! {
+            <EmptyState
+                message="No apps registered"
+                description="Installed apps will appear here."
+                illustration_src=EMPTYSTATE_SAD_DOG_ILLUSTRATION
+                illustration_alt="No apps"
+            />
+        }
+        .into_any();
+    }
+    view! {
+        <EmptyState
+            message=no_match_message(&current_query)
+            description="Check the spelling or clear the search to see every app."
+            illustration_src=EMPTYSTATE_SAD_DOG_ILLUSTRATION
+            illustration_alt="No matching apps"
+        >
+            <EmptyStateCallToAction slot:call_to_action>
+                <Button
+                    appearance=ButtonAppearance::Secondary
+                    on_click=Callback::new(move |_| query.set(String::new()))
+                >
+                    "Clear search"
+                </Button>
+            </EmptyStateCallToAction>
+        </EmptyState>
+    }
+    .into_any()
+}
+
+/// Empty-state headline for a search with no match.
+fn no_match_message(query: &str) -> String {
+    format!("No apps match \u{201c}{}\u{201d}", query.trim())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::no_match_message;
+
+    #[test]
+    fn no_match_message_quotes_the_query_happy_path() {
+        assert_eq!(no_match_message("zz"), "No apps match \u{201c}zz\u{201d}");
+    }
+
+    #[test]
+    fn no_match_message_trims_whitespace_sad() {
+        assert_eq!(
+            no_match_message("  zz "),
+            "No apps match \u{201c}zz\u{201d}"
+        );
     }
 }

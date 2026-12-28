@@ -113,6 +113,24 @@ pub trait PermissionRequestPort: Send + Sync + 'static {
     fn submit(&self, draft: PermissionRequestDraft) -> PortFuture<()>;
 }
 
+/// The host's [`PermissionRequestPort`], shared through context.
+#[derive(Clone)]
+struct SharedPermissionRequestPort(Arc<dyn PermissionRequestPort>);
+
+/// Share the host's [`PermissionRequestPort`] with the components below.
+///
+/// [`crate::routes::RequireAuthenticated`]'s permission gate reads it: with a port, the gate
+/// offers Request access, which opens [`PermissionRequestDialog`] in place.
+pub fn provide_permission_request_port(port: Arc<dyn PermissionRequestPort>) {
+    provide_context(SharedPermissionRequestPort(port));
+}
+
+/// The port [`provide_permission_request_port`] shared, if the host shared one.
+#[must_use]
+pub fn use_permission_request_port() -> Option<Arc<dyn PermissionRequestPort>> {
+    use_context::<SharedPermissionRequestPort>().map(|shared| shared.0)
+}
+
 /// Whether the URL asks for the request dialog to open on arrival (`request=1`).
 #[must_use]
 pub fn wants_request_dialog(query: &ParamsMap) -> bool {
