@@ -696,9 +696,10 @@ test.describe("pw-auth-gates", () => {
     await page.getByTestId("nav-gate-permission").click();
     await expect(page).toHaveURL(/\/gate\/permission$/);
     await page.getByRole("button", { name: "Request access" }).click({ timeout: 60_000 });
-    await expect(page.getByTestId("permission-request-target")).toContainText("e2e.permission.deny", {
-      timeout: 30_000,
-    });
+    await expect(page.getByTestId("permission-request-target").locator("input")).toHaveValue(
+      "e2e.permission.deny",
+      { timeout: 30_000 },
+    );
     await page.getByTestId("permission-request-reason").locator("textarea").fill("Reviewing gate copy");
     await page.getByTestId("permission-request-send").click();
     // The gate comes back with the request marked sent, still on the gated page.
