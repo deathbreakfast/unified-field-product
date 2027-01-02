@@ -39,6 +39,8 @@
 //! - **Detail-extension slots** — Let an optional product contribute a panel into another
 //!   product's detail page (a Polaron org/team Overview tab, say) without either one
 //!   Cargo-depending on the other. [Get started](#detail-extension-slots)
+//! - **Host boot** — One [`boot::boot`] call at process start registers the account-deletion
+//!   step for page-view rows, in web hosts and workers alike. [Get started](boot)
 //! - **Floating actions items** — Let an app add an item to the shell's floating actions
 //!   menu on hosts that pass `ShellFloatingActions`. [Get started](#floating-actions-items)
 //!
@@ -684,6 +686,8 @@ pub use orbital_zone_a::{
 pub mod tokens;
 pub use orbital_zone_a::{orbital_shell, OrbitalTemplate};
 
+#[cfg(feature = "ssr")]
+pub mod boot;
 #[cfg(feature = "ssr")]
 pub mod embedded_surreal;
 #[cfg(feature = "ssr")]

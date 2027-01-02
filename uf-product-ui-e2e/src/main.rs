@@ -29,6 +29,7 @@ async fn main() -> anyhow::Result<()> {
 }
 
 async fn serve() -> anyhow::Result<()> {
+    uf_product::boot::boot();
     // App() / route listing may touch Valence; init before generate_route_list.
     let _ = init_e2e_valence().await;
     register_e2e_contacts();

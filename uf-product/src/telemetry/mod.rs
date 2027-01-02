@@ -16,6 +16,7 @@
 //! | Aggregate page views for welcome cards | [`usage`] (feature `ssr`) |
 //! | Recent / popular from Spectra | [`usage::recent_apps_for_viewer`], [`usage::popular_apps`] |
 //! | Last page per app for Welcome (Valence, owner-only) | [`recent_pages`] (feature `ssr`) |
+//! | Erase page views with the account | [`crate::boot::boot`] (feature `ssr`) |
 //! | Page title the app bar shows | [`CurrentPageTitle`] |
 //!
 //! # Example

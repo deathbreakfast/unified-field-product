@@ -93,8 +93,9 @@ impl UserEraseHook for PageViewEraseHook {
 
 /// Register the account-deletion step that removes a person's page-view rows.
 ///
-/// Safe to call more than once (a second registration replaces the first). Page-view
-/// recording calls it, so any host that writes page views has it.
+/// Safe to call more than once (a second registration replaces the first). Hosts should
+/// call [`crate::boot::boot`] at process start instead, which registers this once; page-view
+/// recording also calls `boot` as a fallback.
 pub fn register_page_view_erase_hook() {
     register_user_erase_hook(Arc::new(PageViewEraseHook));
 }
